@@ -1,0 +1,1 @@
+kz.zacklayr.tlschat.android.chat:style/AppTheme = 0x7f010000

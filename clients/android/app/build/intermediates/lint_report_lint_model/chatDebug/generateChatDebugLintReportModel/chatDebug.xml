@@ -1,0 +1,37 @@
+<variant
+    name="chatDebug"
+    package="kz.zacklayr.tlschat.android"
+    minSdkVersion="26"
+    targetSdkVersion="35"
+    debuggable="true"
+    mergedManifest="build\intermediates\merged_manifest\chatDebug\processChatDebugMainManifest\AndroidManifest.xml"
+    manifestMergeReport="build\outputs\logs\manifest-merger-chat-debug-report.txt"
+    proguardFiles="build\intermediates\default_proguard_files\global\proguard-android.txt-8.7.3"
+    partialResultsDir="build\intermediates\lint_partial_results\chatDebug\lintAnalyzeChatDebug\out">
+  <buildFeatures
+      namespacing="REQUIRED"/>
+  <sourceProviders>
+    <sourceProvider
+        manifests="src\main\AndroidManifest.xml;src\chat\AndroidManifest.xml"
+        javaDirectories="src\main\java;src\chat\java;src\debug\java;src\chatDebug\java;src\main\kotlin;src\chat\kotlin;src\debug\kotlin;src\chatDebug\kotlin"
+        resDirectories="src\main\res;src\chat\res;src\debug\res;src\chatDebug\res"
+        assetsDirectories="src\main\assets;src\chat\assets;src\debug\assets;src\chatDebug\assets"/>
+  </sourceProviders>
+  <testSourceProviders>
+  </testSourceProviders>
+  <testFixturesSourceProviders>
+  </testFixturesSourceProviders>
+  <manifestPlaceholders>
+    <placeholder
+        name="appLabel"
+        value="TLS Chat" />
+  </manifestPlaceholders>
+  <artifact
+      classOutputs="build\intermediates\javac\chatDebug\compileChatDebugJavaWithJavac\classes;build\intermediates\compile_and_runtime_not_namespaced_r_class_jar\chatDebug\processChatDebugResources\R.jar"
+      type="MAIN"
+      applicationId="kz.zacklayr.tlschat.android.chat"
+      generatedSourceFolders="build\generated\ap_generated_sources\chatDebug\out"
+      generatedResourceFolders="build\generated\res\resValues\chat\debug"
+      desugaredMethodsFiles="C:\Users\ZACKLAYR\.gradle\caches\9.6.0\transforms\a90eeb0d070978d13499a2881905e45f\transformed\D8BackportedDesugaredMethods.txt">
+  </artifact>
+</variant>

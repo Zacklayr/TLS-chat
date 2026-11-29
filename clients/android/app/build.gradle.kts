@@ -6,6 +6,19 @@ android {
     namespace = "kz.zacklayr.tlschat.android"
     compileSdk = 35
 
+    flavorDimensions += "client"
+    productFlavors {
+        create("admin") {
+            dimension = "client"
+            manifestPlaceholders["appLabel"] = "TLS Chat Admin"
+        }
+        create("chat") {
+            dimension = "client"
+            applicationIdSuffix = ".chat"
+            manifestPlaceholders["appLabel"] = "TLS Chat"
+        }
+    }
+
     defaultConfig {
         applicationId = "kz.zacklayr.tlschat.android"
         minSdk = 26

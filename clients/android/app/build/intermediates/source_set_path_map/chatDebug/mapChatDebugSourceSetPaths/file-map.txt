@@ -1,0 +1,9 @@
+kz.zacklayr.tlschat.android.app-chat-0 C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\build\generated\res\pngs\chat\debug
+kz.zacklayr.tlschat.android.app-chat-1 C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\build\generated\res\resValues\chat\debug
+kz.zacklayr.tlschat.android.app-packageChatDebugResources-2 C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\build\intermediates\incremental\chatDebug\packageChatDebugResources\merged.dir
+kz.zacklayr.tlschat.android.app-packageChatDebugResources-3 C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\build\intermediates\incremental\chatDebug\packageChatDebugResources\stripped.dir
+kz.zacklayr.tlschat.android.app-chatDebug-4 C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\build\intermediates\merged_res\chatDebug\mergeChatDebugResources
+kz.zacklayr.tlschat.android.app-chat-5 C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\chat\res
+kz.zacklayr.tlschat.android.app-chatDebug-6 C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\chatDebug\res
+kz.zacklayr.tlschat.android.app-debug-7 C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\debug\res
+kz.zacklayr.tlschat.android.app-main-8 C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\res

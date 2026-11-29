@@ -1,4 +1,4 @@
-const CACHE_NAME = "tls-chat-shell-v2";
+const CACHE_NAME = "tls-chat-shell-v3";
 const STATIC_SHELL = ["/", "/manifest.webmanifest", "/icons/tls-chat.svg"];
 
 self.addEventListener("install", event => {
@@ -13,14 +13,19 @@ self.addEventListener("activate", event => {
   )).then(() => self.clients.claim()));
 });
 
+// Cache only the public app shell; never substitute chat HTML for admin or assets.
 self.addEventListener("fetch", event => {
   const request = event.request;
-  if (request.method !== "GET" || new URL(request.url).pathname.startsWith("/api/")) return;
-  event.respondWith(fetch(request).then(response => {
-    if (response.ok && new URL(request.url).origin === self.location.origin) {
-      const copy = response.clone();
-      caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin || !STATIC_SHELL.includes(url.pathname) || url.search) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    try {
+      const response = await fetch(request);
+      if (response.ok) await cache.put(request, response.clone());
+      return response;
+    } catch (_) {
+      return await cache.match(request) || Response.error();
     }
-    return response;
-  }).catch(() => caches.match(request).then(cached => cached || caches.match("/"))));
+  })());
 });

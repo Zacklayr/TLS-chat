@@ -1,0 +1,15 @@
+<libraries>
+  <library
+      name=":@@:app::adminDebug"
+      project=":app"/>
+  <library
+      name="org.java-websocket:Java-WebSocket:1.5.7@jar"
+      jars="C:\Users\ZACKLAYR\.gradle\caches\modules-2\files-2.1\org.java-websocket\Java-WebSocket\1.5.7\ae98d3490567504af347bd6b24f4a0a520f24cc4\Java-WebSocket-1.5.7.jar"
+      resolved="org.java-websocket:Java-WebSocket:1.5.7"
+      provided="true"/>
+  <library
+      name="org.slf4j:slf4j-api:2.0.6@jar"
+      jars="C:\Users\ZACKLAYR\.gradle\caches\modules-2\files-2.1\org.slf4j\slf4j-api\2.0.6\88c40d8b4f33326f19a7d3c0aaf2c7e8721d4953\slf4j-api-2.0.6.jar"
+      resolved="org.slf4j:slf4j-api:2.0.6"
+      provided="true"/>
+</libraries>

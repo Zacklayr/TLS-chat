@@ -40,6 +40,7 @@ public final class ChatServer implements AutoCloseable {
     private static final long LOGIN_BLOCK_SECONDS = 15 * 60;
     private final HttpServer server;
     private final ChatRepository repository;
+    private final CorporateRepository corporateRepository;
     private final AttachmentStorage attachmentStorage;
     private final GitHubService githubService = new GitHubService();
     private final ScheduledExecutorService scheduledCallDispatcher = Executors.newSingleThreadScheduledExecutor();
@@ -47,13 +48,33 @@ public final class ChatServer implements AutoCloseable {
     private final Map<String, BrowserHandoff> browserHandoffs = new ConcurrentHashMap<>();
     private final WebSocketTicketStore webSocketTickets = new WebSocketTicketStore();
     private ChatWebSocketServer webSocketServer;
+    private final Integer explicitWebsocketPort;
+    private final String bindHost;
+    private final java.util.concurrent.ExecutorService httpWorkers = Executors.newVirtualThreadPerTaskExecutor();
+    private boolean closed;
+    private boolean started;
+
     public ChatServer(int port, Path database) throws IOException, SQLException {
+        this(port, database, null, null);
+    }
+
+    ChatServer(int port, Path database, Integer websocketPort, String bindHost) throws IOException, SQLException {
+        this.explicitWebsocketPort = websocketPort;
+        this.bindHost = bindHost;
         String databaseUrl = System.getenv("DATABASE_URL");
         repository = new ChatRepository(databaseUrl == null || databaseUrl.isBlank()
                 ? "jdbc:sqlite:" + database.toAbsolutePath()
                 : databaseUrl);
+        corporateRepository = new CorporateRepository(databaseUrl == null || databaseUrl.isBlank()
+                ? "jdbc:sqlite:" + database.toAbsolutePath() : databaseUrl, repository);
         attachmentStorage = AttachmentStorage.fromEnvironment();
-        server = createServer(port);
+        try {
+            server = createServer(port);
+        } catch (IOException | RuntimeException e) {
+            attachmentStorage.close();
+            repository.close();
+            throw e;
+        }
         registerApiContext("/api/registration", this::handleRegistration, MAX_JSON_BODY_BYTES);
         registerApiContext("/api/login", this::handleLogin, MAX_JSON_BODY_BYTES);
         registerApiContext("/api/browser-handoff", this::handleBrowserHandoff, MAX_JSON_BODY_BYTES);
@@ -68,9 +89,10 @@ public final class ChatServer implements AutoCloseable {
         registerApiContext("/api/admin", this::handleAdmin, MAX_JSON_BODY_BYTES);
         registerApiContext("/api/chats", this::handleChats, MAX_JSON_BODY_BYTES);
         registerApiContext("/api/users", this::handleUsers, MAX_JSON_BODY_BYTES);
+        registerApiContext("/api/corporate", new CorporateApi(corporateRepository), MAX_JSON_BODY_BYTES);
         server.createContext("/photos", this::handlePhotos);
         server.createContext("/", this::handlePage);
-        server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+        server.setExecutor(httpWorkers);
     }
 
     private void registerApiContext(String path, com.sun.net.httpserver.HttpHandler handler, long maxBytes) {
@@ -122,7 +144,7 @@ public final class ChatServer implements AutoCloseable {
         String keyStore = System.getenv("TLS_KEYSTORE");
         String keyStorePassword = System.getenv("TLS_PASSWORD");
         if (keyStore == null || keyStore.isBlank()) {
-            return HttpServer.create(new InetSocketAddress(port), 0);
+            return HttpServer.create(new InetSocketAddress(bindHost == null ? "0.0.0.0" : bindHost, port), 0);
         }
         if (keyStorePassword == null || keyStorePassword.isBlank()) {
             throw new IllegalStateException("TLS_PASSWORD is required when TLS_KEYSTORE is configured");
@@ -130,7 +152,7 @@ public final class ChatServer implements AutoCloseable {
         try {
             SSLContext sslContext = SslContextFactory.serverContext(
                     Path.of(keyStore), keyStorePassword.toCharArray());
-            HttpsServer httpsServer = HttpsServer.create(new InetSocketAddress(port), 0);
+            HttpsServer httpsServer = HttpsServer.create(new InetSocketAddress(bindHost == null ? "0.0.0.0" : bindHost, port), 0);
             httpsServer.setHttpsConfigurator(new HttpsConfigurator(sslContext) {
                 @Override
                 public void configure(HttpsParameters parameters) {
@@ -575,21 +597,29 @@ public final class ChatServer implements AutoCloseable {
         }
     }
 
-    public void start() {
-        server.start();
-        scheduledCallDispatcher.scheduleWithFixedDelay(this::dispatchDueScheduledCalls, 5, 15, TimeUnit.SECONDS);
-        String websocketPort = System.getenv("WS_PORT");
-        if (websocketPort == null || websocketPort.isBlank()) {
-            websocketPort = System.getProperty("tlschat.wsPort", "");
-        }
-        if (websocketPort != null && !websocketPort.isBlank()) {
-            try {
-                webSocketServer = new ChatWebSocketServer(Integer.parseInt(websocketPort), repository, webSocketTickets);
-                webSocketServer.start();
-            } catch (NumberFormatException e) {
-                throw new IllegalStateException("WS_PORT must be a number", e);
+    public synchronized void start() {
+        if (closed || started) throw new IllegalStateException("Server already started or closed");
+        try {
+            String configured = System.getenv("WS_PORT");
+            if (configured == null || configured.isBlank()) configured = System.getProperty("tlschat.wsPort", "");
+            Integer wsPort = explicitWebsocketPort != null ? explicitWebsocketPort
+                    : configured.isBlank() ? null : Integer.valueOf(configured);
+            if (wsPort != null) {
+                webSocketServer = new ChatWebSocketServer(new InetSocketAddress(
+                        bindHost == null ? "0.0.0.0" : bindHost, wsPort), repository, webSocketTickets);
+                webSocketServer.startAndAwait();
             }
+            server.start();
+            started = true;
+            scheduledCallDispatcher.scheduleWithFixedDelay(this::dispatchDueScheduledCalls, 5, 15, TimeUnit.SECONDS);
+        } catch (RuntimeException e) {
+            close();
+            throw e;
         }
+    }
+
+    int websocketPort() {
+        return webSocketServer == null ? -1 : webSocketServer.getPort();
     }
 
     private void dispatchDueScheduledCalls() {
@@ -820,6 +850,16 @@ public final class ChatServer implements AutoCloseable {
                 return;
             }
             String githubCommentPrefix = "/api/admin/github/commits/";
+            if (path.startsWith(githubCommentPrefix) && !path.endsWith("/comments")
+                    && "GET".equals(exchange.getRequestMethod())) {
+                if (!githubService.configured()) {
+                    writeJson(exchange, 503, "{\"error\":\"GitHub integration is not configured\"}");
+                    return;
+                }
+                String sha = URLDecoder.decode(path.substring(githubCommentPrefix.length()), StandardCharsets.UTF_8);
+                writeJson(exchange, 200, githubService.commit(sha));
+                return;
+            }
             if (path.startsWith(githubCommentPrefix) && path.endsWith("/comments")
                     && "POST".equals(exchange.getRequestMethod())) {
                 if (!githubService.configured()) {
@@ -887,30 +927,7 @@ public final class ChatServer implements AutoCloseable {
                 writeJson(exchange, 201, messageJson(message));
                 broadcastMessage(chatId, message);
                 if ("marsel-cat".equals(chatId)) {
-                    Path marselDir = Path.of("photos", "marsel");
-                    List<Path> photoList = List.of();
-                    if (Files.exists(marselDir)) {
-                        try (var stream = Files.list(marselDir)) {
-                            photoList = stream.filter(p -> {
-                                String s = p.getFileName().toString().toLowerCase(Locale.ROOT);
-                                return s.endsWith(".jpg") || s.endsWith(".jpeg") || s.endsWith(".png")
-                                        || s.endsWith(".webp") || s.endsWith(".gif");
-                            }).toList();
-                        } catch (IOException ignored) {
-                        }
-                    }
-                    String[] meows = {
-                        "Мяу! 🐾 Муррр-муррр... Марсель сладко потёрся о ваши руки и пожелал удачи!",
-                        "Мурр! Сделай паузу на 5 минут и попей чай 🍵. Спокойствие сотрудников — закон Avengers Games!",
-                        "Мяу-мяу! 🐱 Марсель лично проверил ваш код и одобрил ✨ Уровень стресса снижен до 0%!",
-                        "Муррр... Марсель сладко спит на клавиатуре и передаёт вам тепло и уют 🐾"
-                    };
-                    String meow = meows[(int) (Math.random() * meows.length)];
-                    if (!photoList.isEmpty()) {
-                        Path chosen = photoList.get((int) (Math.random() * photoList.size()));
-                        String photoUrl = "/photos/marsel/" + chosen.getFileName().toString();
-                        meow += "\n[photo:" + photoUrl + "]";
-                    }
+                    String meow = MarselBot.reply(Path.of("photos", "marsel"));
                     broadcastMessage("marsel-cat", repository.addMessage("marsel-cat", "Марсель 🐾", "", meow));
                 } else if ("helpdesk".equals(chatId) && !account.permissions().contains("support_agent")) {
                     HelpdeskBot.Reply reply = HelpdeskBot.answer(account.displayName(), text);
@@ -963,7 +980,7 @@ public final class ChatServer implements AutoCloseable {
 
     private void handlePage(HttpExchange exchange) throws IOException {
         String requestPath = exchange.getRequestURI().getPath();
-        boolean knownPage = "/".equals(requestPath) || "/admin".equals(requestPath)
+        boolean knownPage = "/".equals(requestPath) || "/admin".equals(requestPath) || "/corporate".equals(requestPath)
                 || "/manifest.webmanifest".equals(requestPath) || "/sw.js".equals(requestPath)
                 || "/icons/tls-chat.svg".equals(requestPath);
         if (!"GET".equals(exchange.getRequestMethod()) || !knownPage) {
@@ -973,6 +990,7 @@ public final class ChatServer implements AutoCloseable {
         }
         byte[] content;
         String resourceName = "/admin".equals(requestPath) ? "admin.html"
+                : "/corporate".equals(requestPath) ? "corporate.html"
                 : "/manifest.webmanifest".equals(requestPath) ? "manifest.webmanifest"
                 : "/sw.js".equals(requestPath) ? "sw.js"
                 : "/icons/tls-chat.svg".equals(requestPath) ? "icons/tls-chat.svg" : "index.html";
@@ -1298,17 +1316,25 @@ public final class ChatServer implements AutoCloseable {
     }
 
     @Override
-    public void close() {
+    public synchronized void close() {
+        if (closed) return;
+        closed = true;
         scheduledCallDispatcher.shutdownNow();
         if (webSocketServer != null) {
             webSocketServer.close();
         }
         server.stop(0);
+        httpWorkers.shutdownNow();
         attachmentStorage.close();
         try {
             repository.close();
         } catch (SQLException e) {
             throw new IllegalStateException("Could not close database", e);
+        }
+        try {
+            corporateRepository.close();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not close corporate database", e);
         }
     }
 

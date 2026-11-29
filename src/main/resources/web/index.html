@@ -269,6 +269,102 @@
   .call-window video { width: 100%; max-height: 52vh; background: #000; object-fit: contain; }
   .call-window #localVideo { max-height: 22vh; margin-top: 6px; }
   .seen-user-item { padding: 5px 6px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+
+  /* Responsive layout: shrink flex children and keep each scroll region reachable. */
+  html { height:100%; }
+  body { height:100dvh; height:var(--viewport-height,100dvh); padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); }
+  .app { overflow:hidden; }
+  .sidebar,.main,.feed,.chats { min-height:0; }
+  .side-top { flex-wrap:wrap; }
+  .side-top .search { min-width:0; width:100%; flex:1 1 160px; }
+  .side-top #search { flex-basis:100%; }
+  input,select,textarea { min-width:0; max-width:100%; }
+  button,[role="button"],a,input,select,textarea { touch-action:manipulation; }
+  :focus-visible { outline:2px solid var(--accent-2); outline-offset:2px; }
+  .empty { min-height:0; overflow:auto; padding:16px; display:block; }
+  .empty > div { margin:auto; max-width:400px; }
+  .chat-head,.composer,.statusbar,.titlebar,.folders { flex-shrink:0; }
+  .chat-head .title,.chat-head .status,.typing,.bubble,.modal-body { overflow-wrap:anywhere; }
+  .row,.sender-header { min-width:0; }
+  .sender-header { flex-wrap:wrap; }
+  .bubble { min-width:0; }
+  .chat-photo { max-width:100%; height:auto; }
+  .composer { flex-wrap:wrap; gap:6px; }
+  .composer textarea { min-width:0; flex:1 1 100px; max-height:120px; overflow-y:auto; }
+  .composer label { flex-basis:100%; order:2; }
+  .clip,.back,.modal-close { border:0; background:transparent; color:inherit; }
+  .modal-overlay { padding:12px; }
+  .modal-window { min-width:0; width:min(520px,100%); max-width:100%; max-height:100%; overflow:auto; }
+  .modal-title { flex-shrink:0; gap:12px; }
+  .modal-body { min-height:0; max-height:none; }
+  .call-window { width:min(720px,100%); }
+  .call-window video { flex-shrink:1; min-height:0; }
+  .call-window .modal-body { flex-shrink:0; }
+  #callStatus { display:block; margin-top:8px; }
+  .chats,.feed,.modal-body { overscroll-behavior:contain; }
+  @media (max-width:720px) {
+    body { padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+    .main { transform:none; transition:none; visibility:hidden; }
+    .app.chat-open .main,body:not(.signed-in) .main { visibility:visible; }
+    body:not(.signed-in) .sidebar { display:none; }
+    .app.chat-open .sidebar { display:none; }
+    .chat-head { gap:6px; padding:6px; }
+    .chat-head .avatar { display:none; }
+    .feed { padding:8px; }
+    .composer { padding:6px; }
+    .composer .btn { padding:6px; }
+    .composer label { font-size:12px; }
+    input,select,textarea { font-size:16px; }
+    .statusbar { font-size:10px; }
+  }
+  @media (pointer:coarse), (max-width:720px) {
+    button,.btn,.back,.clip,.modal-close,.folders button,[role="button"] { min-height:44px; min-width:44px; }
+    .search { min-height:44px; }
+    .chat-item { min-height:60px; }
+    .seen-trigger { display:inline-flex; align-items:center; }
+  }
+  @media (max-height:500px) {
+    .titlebar,.statusbar { display:none; }
+    .call-window video { max-height:32dvh; }
+    .call-window #localVideo { max-height:18dvh; }
+  }
+  @media (prefers-reduced-motion:reduce) { * { scroll-behavior:auto !important; transition:none !important; } }
+
+</style>
+<style>
+  /* Refined product layer: keeps the retro identity while improving hierarchy and touch comfort. */
+  :root { --accent:#55f39b; --accent-2:#58c7ff; --panel:#111b2c; --panel-2:#17243a; }
+  body { padding:clamp(8px,2vw,24px); background:radial-gradient(circle at 20% 0%,#203c68 0,#0a0d14 48%); }
+  .window { max-width:1580px; margin:auto; border-radius:16px; overflow:hidden; border-color:#46648d; }
+  .titlebar { min-height:42px; padding:8px 14px; font-size:14px; }
+  .titlebar .icon { width:20px; height:20px; border-radius:6px; box-shadow:0 0 14px #39ff8880; }
+  .menubar { padding:7px 14px; gap:20px; }
+  .sidebar { width:min(340px,32vw); }
+  .side-top { padding:10px; gap:8px; }
+  .search,.composer textarea { border-radius:10px; border-color:#294363; box-shadow:inset 0 1px 3px #0008; }
+  .folders { padding:8px; gap:6px; }
+  .folders button,.btn { min-height:38px; border-radius:9px; border-color:#345071; }
+  .chat-item { padding:11px 12px; gap:12px; border-radius:10px; margin:2px 6px; border:0; }
+  .chat-item.active { box-shadow:inset 3px 0 var(--accent),0 4px 14px #0004; }
+  .avatar { border-radius:12px; }
+  .chat-head { min-height:62px; padding:10px 14px; }
+  .chat-head .title { font-size:15px; }
+  .feed { padding:18px clamp(12px,4vw,44px); gap:7px; }
+  .bubble { border-radius:14px; padding:9px 12px 7px; box-shadow:0 3px 12px #0004; }
+  .bubble.tail-in { border-bottom-left-radius:4px; }
+  .bubble.tail-out { border-bottom-right-radius:4px; }
+  .composer { padding:10px 12px; gap:8px; }
+  .composer textarea { min-height:42px; padding:10px; }
+  .empty { background:radial-gradient(circle at center,#162745 0,#070a11 65%); }
+  .empty > div { width:min(440px,100%); padding:clamp(22px,5vw,42px); border:1px solid #385679; border-radius:20px; background:#111b2ce8; box-shadow:0 18px 50px #0008; }
+  .empty .big { font-size:clamp(30px,6vw,52px); letter-spacing:5px; }
+  #registration,#login { max-width:100% !important; gap:10px !important; }
+  #registration .search,#login .search { min-height:44px; padding:10px 12px; }
+  .tls-badge { margin-top:18px; border-radius:999px; padding:5px 12px; }
+  .statusbar { min-height:34px; padding:6px 12px; }
+  @media (max-width:900px) { .sidebar { width:280px; } }
+  @media (max-width:720px) { body { padding:0; } .titlebar { min-height:48px; } .menubar { display:none; } .sidebar { width:100%; } .chat-item { margin-inline:4px; } .empty > div { border-radius:0; border-inline:0; box-shadow:none; } }
+  @media (prefers-reduced-motion:reduce) { .main { transition:none; } }
 </style>
 </head>
 <body>
@@ -277,9 +373,9 @@
     <span class="icon"></span>
     <span>TLS Chat v1.0</span>
     <span class="spacer"></span>
-    <div class="btns"><span>_</span><span>□</span><span>×</span></div>
+    <div class="btns" aria-hidden="true"><span>_</span><span>□</span><span>×</span></div>
   </div>
-  <div class="menubar">
+  <div class="menubar" aria-hidden="true" inert>
     <span>Файл</span><span>Вид</span><span>Чат</span><span>Контакты</span><span>Настройки</span><span>Справка</span>
   </div>
 
@@ -328,13 +424,13 @@
               <option value="Управление проектами">Управление проектами</option>
             </select>
             <input class="search" id="region" required maxlength="80" placeholder="Регион / город">
-            <input class="search" id="phone" required maxlength="32" placeholder="Номер телефона">
+            <input class="search" id="phone" type="tel" autocomplete="tel" required maxlength="32" placeholder="Номер телефона">
             <button class="btn primary" type="submit">Подать заявку</button>
             <small id="registrationStatus"></small>
           </form>
           <form id="login" style="display:grid;gap:6px;max-width:260px;margin:14px auto 0">
-            <input class="search" id="loginUsername" required maxlength="32" placeholder="Логин сотрудника">
-            <input class="search" id="loginPassword" required type="password" placeholder="Пароль">
+            <input class="search" id="loginUsername" autocomplete="username" required maxlength="32" placeholder="Логин сотрудника">
+            <input class="search" id="loginPassword" autocomplete="current-password" required type="password" placeholder="Пароль">
             <button class="btn" type="submit">Войти</button>
             <small id="loginStatus"></small>
           </form>
@@ -344,10 +440,10 @@
 
       <div id="conv" style="display:none; flex:1; flex-direction:column; min-height:0">
         <div class="chat-head">
-          <span class="back" id="back">‹</span>
+          <button type="button" class="back" id="back" aria-label="Назад к чатам">‹</button>
           <div class="avatar sm" id="hAvatar"></div>
           <div class="meta">
-            <div class="title" id="hTitle"></div>
+            <div class="title" id="hTitle" tabindex="-1"></div>
             <div class="status" id="hStatus"></div>
           </div>
           <div class="call-actions" id="callActions" style="display:none">
@@ -358,7 +454,7 @@
         <div class="feed" id="feed"></div>
         <div class="typing" id="typing"></div>
         <div class="composer">
-          <span class="clip" id="attach" title="Вложение">📎</span>
+          <button type="button" class="clip" id="attach" title="Вложение" aria-label="Прикрепить файл">📎</button>
           <label class="hide-m" title="Compress images and videos before upload"><input id="compressImage" type="checkbox" checked> compress media</label>
           <input id="fileInput" type="file" hidden>
           <textarea id="input" rows="1" placeholder="Сообщение… (Enter — отправить)"></textarea>
@@ -377,7 +473,7 @@
 
 <div id="callModal" class="modal-overlay" style="display:none">
   <div class="modal-window call-window">
-    <div class="modal-title"><span id="callTitle">Звонок</span><span class="modal-close" id="closeCall">×</span></div>
+    <div class="modal-title"><span id="callTitle">Звонок</span><button type="button" class="modal-close" aria-label="Закрыть" id="closeCall">×</button></div>
     <video id="remoteVideo" autoplay playsinline></video>
     <video id="localVideo" autoplay muted playsinline></video>
     <div class="modal-body"><button class="btn" id="endCall">Завершить</button><small id="callStatus"></small></div>
@@ -386,7 +482,7 @@
 
 <div id="offlineGameModal" class="modal-overlay" style="display:none">
   <div class="modal-window" style="max-width:520px">
-    <div class="modal-title"><span>Офлайн-режим</span><span class="modal-close" id="closeOfflineGame">×</span></div>
+    <div class="modal-title"><span>Офлайн-режим</span><button type="button" class="modal-close" aria-label="Закрыть" id="closeOfflineGame">×</button></div>
     <div class="modal-body">
       <small>Связь недоступна. Можно дождаться сети или сыграть: пробел/клик — прыжок.</small>
       <canvas id="offlineGame" width="480" height="160" style="width:100%;margin-top:10px;background:#101820;border:1px solid var(--line);border-radius:6px"></canvas>
@@ -397,7 +493,7 @@
 
 <div id="profileModal" class="modal-overlay" style="display:none" onclick="if(event.target===this)this.style.display='none'">
   <div class="modal-window">
-    <div class="modal-title"><span>Профиль и звонки</span><span class="modal-close" id="closeProfile">×</span></div>
+    <div class="modal-title"><span>Профиль и звонки</span><button type="button" class="modal-close" aria-label="Закрыть" id="closeProfile">×</button></div>
     <div class="modal-body">
       <form id="profileForm" style="display:grid;gap:6px">
         <input id="profileDisplayName" disabled>
@@ -422,7 +518,7 @@
   <div class="modal-window">
     <div class="modal-title">
       <span id="seenModalTitle">👁️ Просмотрели сообщение</span>
-      <span class="modal-close" onclick="$('seenModal').style.display='none'">×</span>
+      <button type="button" class="modal-close" aria-label="Закрыть" onclick="$('seenModal').style.display='none'">×</button>
     </div>
     <div class="modal-body" id="seenModalList"></div>
   </div>
@@ -463,6 +559,7 @@
   const nameColor = cls => ({ "c-blue":"#8fd6ff","c-green":"#7bd389","c-orange":"#ffb35c","c-purple":"#b59cff","c-pink":"#ff9ec9" }[cls] || "#8fd6ff");
 
   async function activateAuthenticatedSession() {
+    document.body.classList.add("signed-in");
     $("whoami").textContent = `${currentUser.displayName} · ${currentUser.profession}`;
     $("empty").style.display = "none";
     $("logout").style.display = "block";
@@ -616,7 +713,7 @@
       const prefix = last.out ? "Вы: " : (c.type === "group" && last.from ? `${last.from}: ` : "");
       const ticks = last.out ? `<span class="ticks">${last.read || last.delivered ? "✓✓" : "✓"}</span>` : "";
       return `
-        <div class="chat-item ${current === c.id ? "active" : ""}" data-id="${c.id}">
+        <div class="chat-item ${current === c.id ? "active" : ""}" role="button" tabindex="0" aria-current="${current === c.id ? "true" : "false"}" data-id="${esc(c.id)}">
           <div class="avatar ${c.color}">${initials(c.name)}${c.type === "direct" && c.online ? '<span class="online"></span>' : ""}</div>
           <div class="info">
             <div class="row1">
@@ -683,14 +780,14 @@
       let readIndicator = "";
       if (isOut) {
         if (seenCount > 0) {
-          readIndicator = `<span class="seen-trigger" onclick="openSeenModal(${idx})" title="Нажмите, чтобы увидеть кто прочитал">✓✓ <span class="seen-badge">${seenCount}</span></span>`;
+          readIndicator = `<span role="button" tabindex="0" class="seen-trigger" onclick="openSeenModal(${idx})" title="Нажмите, чтобы увидеть кто прочитал">✓✓ <span class="seen-badge">${seenCount}</span></span>`;
         } else if (m.delivered) {
           readIndicator = `<span class="ticks" title="Доставлено">✓✓</span>`;
         } else {
           readIndicator = `<span class="ticks">✓</span>`;
         }
       } else if (seenCount > 0) {
-        readIndicator = `<span class="seen-trigger" onclick="openSeenModal(${idx})" title="Нажмите, чтобы увидеть кто прочитал">👁️ ${seenCount}</span>`;
+        readIndicator = `<span role="button" tabindex="0" class="seen-trigger" onclick="openSeenModal(${idx})" title="Нажмите, чтобы увидеть кто прочитал">👁️ ${seenCount}</span>`;
       }
 
       const tail = first ? (isOut ? "tail-out" : "tail-in") : "";
@@ -706,7 +803,7 @@
     });
     $("feed").innerHTML = html;
     $("feed").scrollTop = $("feed").scrollHeight;
-    $("app").classList.add("chat-open");
+
   }
 
   async function openChat(id) {
@@ -718,6 +815,8 @@
     subscribeRealtime(c.id);
     renderChats();
     renderConv();
+    $("app").classList.add("chat-open");
+    $("hTitle").focus();
   }
 
   async function send() {
@@ -1019,9 +1118,9 @@
   });
   $("startDirect").addEventListener("click", startDirectChat);
   $("input").addEventListener("keydown", e => {
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); send(); }
   });
-  $("back").addEventListener("click", () => $("app").classList.remove("chat-open"));
+  $("back").addEventListener("click", () => { $("app").classList.remove("chat-open"); document.querySelector(".chat-item.active")?.focus(); });
   $("registration").addEventListener("submit", async e => {
     e.preventDefault();
     const status = $("registrationStatus");
@@ -1151,6 +1250,8 @@
     } finally {
       authToken = null;
       currentUser = null;
+      document.body.classList.remove("signed-in");
+      $("app").classList.remove("chat-open");
       if (realtimeSocket) realtimeSocket.close();
       realtimeSocket = null;
       localStorage.removeItem("tlsChatToken");
@@ -1175,6 +1276,8 @@
       localStorage.removeItem("tlsChatUser");
       authToken = null;
       currentUser = null;
+      document.body.classList.remove("signed-in");
+      $("app").classList.remove("chat-open");
       if (browserHandoffCode) $("loginStatus").textContent = "Ссылка Desktop-клиента истекла; войдите вручную";
     }
   })();
@@ -1259,6 +1362,52 @@
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }
+
+
+  // Visible viewport follows the soft keyboard without disabling pinch zoom.
+  function resizeViewport() {
+    if (!window.visualViewport || visualViewport.scale !== 1) return;
+    document.documentElement.style.setProperty('--viewport-height', visualViewport.height + 'px');
+  }
+  window.visualViewport?.addEventListener('resize', resizeViewport);
+  resizeViewport();
+  document.querySelectorAll('input:not([type="hidden"]),textarea,select').forEach(el => {
+    if (!el.labels?.length && !el.hasAttribute('aria-label')) el.setAttribute('aria-label', el.placeholder || el.title || ({workplace:'Отдел',profilePresence:'Статус присутствия',scheduleChat:'Чат для звонка',scheduleType:'Тип звонка',scheduleAt:'Дата и время звонка',profileDisplayName:'Имя профиля'}[el.id]) || el.id);
+  });
+  ['loginStatus','registrationStatus','typing','callStatus'].forEach(id => $(id).setAttribute('role','status'));
+  document.addEventListener('keydown', event => {
+    const target = event.target.closest('[role="button"]');
+    if (target && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); target.click(); }
+  });
+  // Keep focus inside the topmost dialog, then restore it to its opener.
+  const dialogOpeners = new Map();
+  const overlays = [...document.querySelectorAll('.modal-overlay')];
+  function visibleDialogs() { return overlays.filter(el => getComputedStyle(el).display !== 'none'); }
+  overlays.forEach(overlay => {
+    overlay.setAttribute('role','dialog'); overlay.setAttribute('aria-modal','true');
+    overlay.setAttribute('aria-label', overlay.querySelector('.modal-title').textContent.replace('×','').trim());
+    overlay.tabIndex = -1;
+    new MutationObserver(() => {
+      const open = getComputedStyle(overlay).display !== 'none';
+      if (open && !dialogOpeners.has(overlay)) {
+        dialogOpeners.set(overlay, document.activeElement);
+        (overlay.querySelector('button') || overlay).focus();
+      } else if (!open && dialogOpeners.has(overlay)) {
+        const opener = dialogOpeners.get(overlay); dialogOpeners.delete(overlay);
+        if (opener?.isConnected) opener.focus();
+      }
+      document.querySelector('.window').inert = visibleDialogs().length > 0;
+    }).observe(overlay,{attributes:true,attributeFilter:['style']});
+  });
+  document.addEventListener('keydown', event => {
+    const dialog = visibleDialogs().at(-1); if (!dialog) return;
+    if (event.key === 'Escape') { event.preventDefault(); dialog.querySelector('.modal-close')?.click(); }
+    if (event.key !== 'Tab') return;
+    const items = [...dialog.querySelectorAll('button,input,select,textarea,a[href],[tabindex="0"]')].filter(el => !el.disabled && el.getClientRects().length);
+    const first = items[0] || dialog, last = items.at(-1) || dialog;
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialog)) { event.preventDefault(); first.focus(); }
+  });
 
 </script>
 </body>

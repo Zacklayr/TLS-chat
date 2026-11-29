@@ -123,6 +123,7 @@ Only features that compile, have tests where practical, and are exercised throug
 - Extended the Java CI workflow with a 14-day artifact upload for the packaged Desktop and Registrar JAR clients after a successful `mvn verify` run.
 - Hardened GitHub workflows with explicit `contents: read` permissions for CI, Android, Docker, and backup jobs; deployment secrets remain environment-scoped.
 - Added Android registration and administration panels: employees can submit registration requests, while administrators can authenticate, review/approve/reject registrations, inspect users, and update status/permissions through the existing protected API.
+- Added a local Android build script at `clients/android/build-apk.ps1`; GitHub is no longer required for APK creation once Android Studio/SDK and Gradle are installed locally.
 
 The browser and embedded Android call flows are wired to the signaling API, but they still require two-client end-to-end testing and production TURN configuration. Docker Compose configuration is present but Docker is not installed in the current environment, so the container stack has not been executed here. The standalone Swing client exposes REST call signaling controls but does not yet capture camera/microphone media natively.
 
@@ -187,3 +188,23 @@ Repeated the full HTTPS smoke test after the latest local hardening: the current
 - Required verification after deployment: authenticated browser/desktop WebSocket handshake must return `101 Switching Protocols`, then a two-client message, typing, read, and call-signaling smoke test must pass. The audit's invalid-ticket 404 was not an authorized scenario and does not prove authentication behavior.
 
 README remains unchanged by request. Its legacy architecture/checklist text should be reconciled with the current Heroku deployment and the implemented/verified/planned matrix only after explicit approval.
+
+## Verification update — 29 November 2026
+
+The following work is implemented locally and verified without changing README or publishing a deployment:
+
+- Added protected corporate API and persistence for hierarchy units, employee membership, proposals/projects with decisions, and support tickets with assignment/status transitions. The browser page is available at `/corporate` and is responsive for narrow phone screens, tablets, desktop and touch input.
+- Added GitHub commit detail retrieval for administrator review, including changed files and patches. GitHub credentials remain server-side environment variables; the UI never edits or displays the token.
+- Split Android delivery into two installable product flavors with separate application IDs: employee chat and administrator panel. Both debug APKs compile locally with the installed Android SDK and Gradle wrapper.
+- Added a Windows desktop app-image build with a bundled Java runtime and a Java 25 runnable fallback script. Desktop voice/video continues to hand off media to the HTTPS WebRTC web client; it is not native camera/microphone capture.
+- Added encrypted backup restore tooling with authenticated AES-GCM verification and safe extraction rules. The backup workflow still requires operator-managed database/storage credentials and has not been run against production data.
+
+Local verification results:
+
+- `mvn test`: passed.
+- `mvn package`: passed.
+- `clients/android/gradlew.bat :app:assembleAdminDebug :app:assembleChatDebug`: passed.
+- Desktop jpackage: passed; app-image includes `TLS-Chat.exe` and a bundled runtime.
+- Browser page inspection: registration/login shell rendered successfully at the local test server. Authenticated corporate workflows, real Android device installation, two-client WebRTC, PostgreSQL, Docker Compose, and Heroku WSS require external environment verification.
+
+Known remaining external steps: configure production `DATABASE_URL`, admin/registrar credentials, GitHub integration, backup key, and TURN service; deploy the local revision through the approved GitHub/Heroku process; then test authenticated WSS (`101`), two-client audio/video, Android on a real device, and backup restore in a disposable environment. These are operational verification tasks, not claims of completed production behavior.

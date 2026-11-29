@@ -653,6 +653,7 @@ public final class ChatRepository implements AutoCloseable {
     }
 
     private boolean isMember(String chatId, String username) throws SQLException {
+        if (findApprovedUser(username) == null) return false;
         try (PreparedStatement statement = conn().prepareStatement(
                 "SELECT 1 FROM chat_members WHERE chat_id = ? AND username = ?")) {
             statement.setString(1, chatId);

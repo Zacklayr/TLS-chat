@@ -1,0 +1,14 @@
+<dependencies>
+  <compile
+      roots=":@@:app::debug,org.java-websocket:Java-WebSocket:1.5.7@jar,org.slf4j:slf4j-api:2.0.6@jar">
+    <dependency
+        name=":@@:app::debug"
+        simpleName="artifacts::app"/>
+    <dependency
+        name="org.java-websocket:Java-WebSocket:1.5.7@jar"
+        simpleName="org.java-websocket:Java-WebSocket"/>
+    <dependency
+        name="org.slf4j:slf4j-api:2.0.6@jar"
+        simpleName="org.slf4j:slf4j-api"/>
+  </compile>
+</dependencies>

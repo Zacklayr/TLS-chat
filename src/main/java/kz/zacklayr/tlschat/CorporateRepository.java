@@ -1,0 +1,44 @@
+package kz.zacklayr.tlschat;
+
+import java.sql.*;
+import java.time.Instant;
+import java.util.*;
+
+/** Persistence for the company hierarchy, approvals and support tickets. */
+public final class CorporateRepository implements AutoCloseable {
+    private final Connection connection;
+    private final ChatRepository auth;
+    public CorporateRepository(String jdbcUrl, ChatRepository auth) throws SQLException {
+        this.auth = auth;
+        this.connection = DriverManager.getConnection(ChatRepository.normalizeJdbcUrl(jdbcUrl));
+        try (Statement s = connection.createStatement()) {
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS corp_units(id TEXT PRIMARY KEY,parent_id TEXT NOT NULL,kind TEXT NOT NULL,name TEXT NOT NULL,lead_username TEXT NOT NULL,lead_permission TEXT NOT NULL)");
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS corp_members(username TEXT NOT NULL,unit_id TEXT NOT NULL,PRIMARY KEY(username,unit_id))");
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS corp_proposals(id TEXT PRIMARY KEY,unit_id TEXT NOT NULL,author TEXT NOT NULL,kind TEXT NOT NULL,title TEXT NOT NULL,description TEXT NOT NULL,status TEXT NOT NULL,decision_by TEXT NOT NULL,decision_note TEXT NOT NULL,created_at TEXT NOT NULL)");
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS corp_tickets(id TEXT PRIMARY KEY,author TEXT NOT NULL,title TEXT NOT NULL,description TEXT NOT NULL,status TEXT NOT NULL,assignee TEXT NOT NULL,created_at TEXT NOT NULL)");
+        }
+    }
+    public ChatRepository.Session session(String token) throws SQLException { return auth.findSession(token); }
+    public ChatRepository.UserAccount user(String token) throws SQLException {
+        ChatRepository.Session s=session(token); return s==null||!"USER".equals(s.role())?null:auth.findApprovedUser(s.username());
+    }
+    public boolean permission(ChatRepository.UserAccount u,String p){return u!=null&&Arrays.asList(u.permissions().split(",")).contains(p);}
+    private static String id(){return UUID.randomUUID().toString();}
+    private static String n(String s){return s==null?"":s.trim();}
+    private static void req(String s,String label){if(n(s).isEmpty()||n(s).length()>500)throw new IllegalArgumentException(label+" is required");}
+    public synchronized List<Map<String,String>> units() throws SQLException {List<Map<String,String>> out=new ArrayList<>();try(PreparedStatement p=connection.prepareStatement("SELECT * FROM corp_units ORDER BY name");ResultSet r=p.executeQuery()){while(r.next())out.add(unit(r));}return out;}
+    private static Map<String,String> unit(ResultSet r)throws SQLException{return map("id",r.getString("id"),"parentId",r.getString("parent_id"),"kind",r.getString("kind"),"name",r.getString("name"),"leadUsername",r.getString("lead_username"),"leadPermission",r.getString("lead_permission"));}
+    public synchronized Map<String,String> addUnit(String parent,String kind,String name,String lead,String perm)throws SQLException {req(name,"name");if(!Set.of("REGION","DIVISION","GROUP","PART","INDEPENDENT").contains(kind))throw new IllegalArgumentException("Invalid unit kind");if((kind.equals("REGION")||kind.equals("INDEPENDENT"))&&!n(parent).isEmpty())throw new IllegalArgumentException("Root unit cannot have parent");if(!n(parent).isEmpty()&&!exists("corp_units","id",parent))throw new IllegalArgumentException("Parent not found");String id=id();try(PreparedStatement p=connection.prepareStatement("INSERT INTO corp_units VALUES(?,?,?,?,?,?)")){p.setString(1,id);p.setString(2,n(parent));p.setString(3,kind);p.setString(4,n(name));p.setString(5,n(lead));p.setString(6,n(perm));p.executeUpdate();}return units().stream().filter(x->x.get("id").equals(id)).findFirst().orElseThrow();}
+    public synchronized void member(String username,String unit)throws SQLException {req(username,"username");if(!exists("corp_units","id",unit))throw new IllegalArgumentException("Unit not found");try(PreparedStatement d=connection.prepareStatement("DELETE FROM corp_members WHERE username=? AND unit_id=?")){d.setString(1,username);d.setString(2,unit);d.executeUpdate();}try(PreparedStatement p=connection.prepareStatement("INSERT INTO corp_members VALUES(?,?)")){p.setString(1,username);p.setString(2,unit);p.executeUpdate();}}
+    public synchronized List<Map<String,String>> proposals(ChatRepository.UserAccount u)throws SQLException{return rows("SELECT * FROM corp_proposals WHERE author=? OR ? IN ('ceo','department_lead') ORDER BY created_at DESC",u.username(),u.permissions());}
+    public synchronized Map<String,String> proposal(String author,String unit,String kind,String title,String description)throws SQLException{req(title,"title");req(description,"description");if(!Set.of("PROPOSAL","PROJECT").contains(kind))throw new IllegalArgumentException("Invalid proposal kind");String id=id(),now=Instant.now().toString();try(PreparedStatement p=connection.prepareStatement("INSERT INTO corp_proposals VALUES(?,?,?,?,?,?,?,?,?,?)")){String[] a={id,n(unit),author,kind,n(title),n(description),"PENDING","","",now};for(int i=0;i<a.length;i++)p.setString(i+1,a[i]);p.executeUpdate();}return rows("SELECT * FROM corp_proposals WHERE id=?",id).get(0);}
+    public synchronized Map<String,String> decide(String id,String status,String note,String by)throws SQLException{if(!Set.of("APPROVED","REJECTED").contains(status))throw new IllegalArgumentException("Invalid decision");try(PreparedStatement p=connection.prepareStatement("UPDATE corp_proposals SET status=?,decision_by=?,decision_note=? WHERE id=?")){p.setString(1,status);p.setString(2,by);p.setString(3,n(note));p.setString(4,id);if(p.executeUpdate()!=1)throw new NoSuchElementException("Proposal not found");}return rows("SELECT * FROM corp_proposals WHERE id=?",id).get(0);}
+    public synchronized List<Map<String,String>> tickets(ChatRepository.UserAccount u)throws SQLException{if(permission(u,"support_agent")||permission(u,"support_lead")||permission(u,"ceo"))return rows("SELECT * FROM corp_tickets ORDER BY created_at DESC");return rows("SELECT * FROM corp_tickets WHERE author=? OR assignee=? ORDER BY created_at DESC",u.username(),u.username());}
+    public synchronized Map<String,String> ticket(String author,String title,String description)throws SQLException{req(title,"title");req(description,"description");String id=id();try(PreparedStatement p=connection.prepareStatement("INSERT INTO corp_tickets VALUES(?,?,?,?,?,?,?)")){String[] a={id,author,n(title),n(description),"OPEN","",Instant.now().toString()};for(int i=0;i<a.length;i++)p.setString(i+1,a[i]);p.executeUpdate();}return rows("SELECT * FROM corp_tickets WHERE id=?",id).get(0);}
+    public synchronized Map<String,String> assign(String id,String assignee)throws SQLException{try(PreparedStatement p=connection.prepareStatement("UPDATE corp_tickets SET assignee=?,status=CASE WHEN status='OPEN' THEN 'IN_PROGRESS' ELSE status END WHERE id=?")){p.setString(1,n(assignee));p.setString(2,id);if(p.executeUpdate()!=1)throw new NoSuchElementException("Ticket not found");}return rows("SELECT * FROM corp_tickets WHERE id=?",id).get(0);}
+    public synchronized Map<String,String> status(String id,String next)throws SQLException{if(!Set.of("OPEN","IN_PROGRESS","RESOLVED","CLOSED").contains(next))throw new IllegalArgumentException("Invalid status");try(PreparedStatement p=connection.prepareStatement("UPDATE corp_tickets SET status=? WHERE id=?")){p.setString(1,next);p.setString(2,id);if(p.executeUpdate()!=1)throw new NoSuchElementException("Ticket not found");}return rows("SELECT * FROM corp_tickets WHERE id=?",id).get(0);}
+    private boolean exists(String table,String col,String value)throws SQLException{try(PreparedStatement p=connection.prepareStatement("SELECT 1 FROM "+table+" WHERE "+col+"=?")){p.setString(1,value);try(ResultSet r=p.executeQuery()){return r.next();}}}
+    private List<Map<String,String>> rows(String sql,String... args)throws SQLException{List<Map<String,String>> out=new ArrayList<>();try(PreparedStatement p=connection.prepareStatement(sql)){for(int i=0;i<args.length;i++)p.setString(i+1,args[i]);try(ResultSet r=p.executeQuery()){ResultSetMetaData m=r.getMetaData();while(r.next()){Map<String,String> x=new LinkedHashMap<>();for(int i=1;i<=m.getColumnCount();i++){String k=r.getMetaData().getColumnName(i);String v=r.getString(i);x.put(switch(k){case "parent_id"->"parentId";case "unit_id"->"unitId";case "lead_username"->"leadUsername";case "lead_permission"->"leadPermission";case "decision_by"->"decisionBy";case "decision_note"->"decisionNote";case "created_at"->"createdAt";default->k;},v==null?"":v);}out.add(x);}}}return out;}
+    private static Map<String,String> map(String... a){Map<String,String> m=new LinkedHashMap<>();for(int i=0;i<a.length;i+=2)m.put(a[i],a[i+1]);return m;}
+    @Override public void close() throws SQLException{connection.close();}
+}

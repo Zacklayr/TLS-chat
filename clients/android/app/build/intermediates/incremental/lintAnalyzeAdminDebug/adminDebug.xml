@@ -1,0 +1,37 @@
+<variant
+    name="adminDebug"
+    package="kz.zacklayr.tlschat.android"
+    minSdkVersion="26"
+    targetSdkVersion="35"
+    debuggable="true"
+    mergedManifest="build\intermediates\merged_manifest\adminDebug\processAdminDebugMainManifest\AndroidManifest.xml"
+    proguardFiles="build\intermediates\default_proguard_files\global\proguard-android.txt-8.7.3"
+    partialResultsDir="build\intermediates\lint_partial_results\adminDebug\lintAnalyzeAdminDebug\out"
+    desugaredMethodsFiles="C:\Users\ZACKLAYR\.gradle\caches\9.6.0\transforms\a90eeb0d070978d13499a2881905e45f\transformed\D8BackportedDesugaredMethods.txt">
+  <buildFeatures
+      namespacing="REQUIRED"/>
+  <sourceProviders>
+    <sourceProvider
+        manifests="src\main\AndroidManifest.xml;src\admin\AndroidManifest.xml"
+        javaDirectories="src\main\java;src\admin\java;src\debug\java;src\adminDebug\java;src\main\kotlin;src\admin\kotlin;src\debug\kotlin;src\adminDebug\kotlin"
+        resDirectories="src\main\res;src\admin\res;src\debug\res;src\adminDebug\res"
+        assetsDirectories="src\main\assets;src\admin\assets;src\debug\assets;src\adminDebug\assets"/>
+  </sourceProviders>
+  <testSourceProviders>
+  </testSourceProviders>
+  <testFixturesSourceProviders>
+  </testFixturesSourceProviders>
+  <manifestPlaceholders>
+    <placeholder
+        name="appLabel"
+        value="TLS Chat Admin" />
+  </manifestPlaceholders>
+  <artifact
+      classOutputs="build\intermediates\javac\adminDebug\compileAdminDebugJavaWithJavac\classes;build\intermediates\compile_and_runtime_not_namespaced_r_class_jar\adminDebug\processAdminDebugResources\R.jar"
+      type="MAIN"
+      applicationId="kz.zacklayr.tlschat.android"
+      generatedSourceFolders="build\generated\ap_generated_sources\adminDebug\out"
+      generatedResourceFolders="build\generated\res\resValues\admin\debug"
+      desugaredMethodsFiles="C:\Users\ZACKLAYR\.gradle\caches\9.6.0\transforms\a90eeb0d070978d13499a2881905e45f\transformed\D8BackportedDesugaredMethods.txt">
+  </artifact>
+</variant>

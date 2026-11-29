@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>TLS Chat — администрирование</title>
   <style>
     :root { color-scheme: dark; --bg:#0a0d14; --panel:#141a26; --line:#2b3650; --text:#d6deeb; --accent:#39ff88; --danger:#ff5f7a; }
@@ -21,6 +21,34 @@
     .stat { padding:14px; border:1px solid var(--line); border-radius:6px; background:#0d1320; } .stat b { display:block; font-size:24px; color:var(--accent); } .stat span { color:#9aa8c2; font-size:12px; }
     .empty-state { padding:14px 0; color:#7d8aa6; } .danger-text { color:var(--danger); }
     @media (max-width:700px) { main { padding:12px; } table { display:block; overflow:auto; white-space:nowrap; } }
+  main { padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)); }
+    .grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); }
+    .panel,.grid > *,form,.toolbar { min-width:0; }
+    input,textarea,select { min-width:0; max-width:100%; }
+    textarea { resize:vertical; }
+    button,input,select { min-height:44px; }
+    button,a,input,select,textarea { touch-action:manipulation; }
+    :focus-visible { outline:2px solid #31c3ff; outline-offset:2px; }
+    h1,h2,.topbar,#status,#memberList { overflow-wrap:anywhere; }
+    #users,#registrations,#chats,#commits { overflow-x:auto; max-width:100%; overscroll-behavior-x:contain; }
+    td { overflow-wrap:anywhere; } td input[type="checkbox"] { width:20px; min-width:20px; min-height:20px; }
+    .role-picker label { display:flex; align-items:center; gap:8px; min-height:44px; }
+    @media(max-width:700px) { .panel { padding:12px; } .toolbar { align-items:stretch; } .toolbar input,.toolbar select { width:100%; min-width:0; flex:1 1 100%; } input,select,textarea { font-size:16px; } table { display:table; white-space:normal; } }
+  </style>
+  <style>
+    body { background:radial-gradient(circle at 12% 0%,#20385e 0,#0a0d14 46%); }
+    main { padding:clamp(12px,3vw,36px); }
+    .panel { border-radius:16px; border-color:#385579; box-shadow:0 12px 32px #0005; }
+    .topbar { position:sticky; top:8px; z-index:5; backdrop-filter:blur(14px); background:#141a26e8; }
+    h1,h2 { letter-spacing:.02em; } h2 { font-size:clamp(1.05rem,2vw,1.35rem); }
+    button,input,select,textarea { min-height:44px; border-radius:10px; }
+    button { transition:transform .15s ease,filter .15s ease; } button:hover { filter:brightness(1.15); transform:translateY(-1px); }
+    table { font-size:13px; } th { color:#9ed0ff; position:sticky; top:0; background:#17243a; }
+    .stats .stat { border-radius:14px; background:linear-gradient(145deg,#15243a,#0d1320); }
+    .role-picker { gap:7px; } .role-picker label { padding:6px 8px; border:1px solid #2c4262; border-radius:8px; background:#0d1625; }
+    #commits details { margin-top:8px; padding:8px; background:#0b111d; border:1px solid #2b4263; border-radius:8px; }
+    #commits pre { max-height:360px; font-size:12px; color:#bde6ff; }
+    @media(max-width:700px) { .topbar { top:0; } main { padding:10px; } .topbar { align-items:stretch; } }
   </style>
 </head>
 <body>
@@ -78,6 +106,7 @@
     <section class="panel"><h2>GitHub-коммиты</h2><button id="refreshCommits">Обновить</button><div id="commits"></div><form id="commentForm" style="margin-top:10px"><input id="commitSha" required placeholder="SHA коммита"><textarea id="commitComment" required maxlength="4000" rows="3" placeholder="Ответить на коммит"></textarea><button>Опубликовать комментарий</button></form></section>
   </section>
 </main>
+<a href="/corporate?role=admin" style="position:fixed;right:16px;top:16px;z-index:10;padding:10px;border:1px solid var(--line);border-radius:6px;color:var(--accent);background:var(--panel)">Компания и поддержка</a>
 <script>
   let token = localStorage.getItem("tlsChatAdminToken") || "";
   let cachedUsers = [], cachedChats = [], cachedRegistrations = [];
@@ -174,7 +203,7 @@
     try {
       const commits = await api("/api/admin/github/commits");
       $("commits").innerHTML = commits.map(commit => `<div style="border-bottom:1px solid var(--line);padding:8px 0"><b>${esc(commit.sha.slice(0,8))}</b> ${esc((commit.commit && commit.commit.message || "").split("\\n")[0])}<br><span class="muted">${esc(commit.author && (commit.author.login || commit.author.name) || "unknown")}</span> <button class="select-commit" data-sha="${esc(commit.sha)}">Ответить</button></div>`).join("");
-      document.querySelectorAll(".select-commit").forEach(button => button.onclick = () => $("commitSha").value = button.dataset.sha);
+      document.querySelectorAll(".select-commit").forEach(button => button.onclick = async () => { $("commitSha").value = button.dataset.sha; try { const detail=await api(`/api/admin/github/commits/${encodeURIComponent(button.dataset.sha)}`); const files=(detail.files||[]).map(file => `<details><summary>${esc(file.filename)} (${esc(file.status||"changed")})</summary><pre style="white-space:pre-wrap;overflow:auto">${esc(file.patch||"Binary or patch unavailable")}</pre></details>`).join(""); $("commits").insertAdjacentHTML("afterbegin", `<div class="panel"><b>Изменения ${esc(button.dataset.sha.slice(0,8))}</b>${files||"<p class=muted>Файлы не возвращены</p>"}${(detail.files||[]).length>=100?"<p class=muted>Показаны первые 100 файлов.</p>":""}</div>`); } catch(e) { $("status").textContent=e.message; } });
     } catch (e) { $("commits").innerHTML = `<span class="muted">${esc(e.message)}. Задайте GITHUB_REPOSITORY и GITHUB_TOKEN.</span>`; }
   }
   $("commentForm").onsubmit = async event => { event.preventDefault(); try { await api(`/api/admin/github/commits/${encodeURIComponent($("commitSha").value)}/comments`, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body:$("commitComment").value})}); $("status").textContent="Комментарий опубликован"; $("commitComment").value=""; } catch(e) { $("status").textContent=e.message; } };
@@ -193,6 +222,13 @@
   $("chatForm").onsubmit = async event => { event.preventDefault(); try { await api("/api/admin/chats", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:$("chatId").value,type:$("chatType").value,name:$("chatName").value,color:$("chatColor").value,professionRule:$("professionRule").value,workplaceRule:$("workplaceRule").value,regionRule:$("regionRule").value,writePermissions:$("writePermissions").value})}); $("status").textContent="Чат сохранён"; await loadChats(); } catch(e) { $("status").textContent=e.message; } };
   $("notificationForm").onsubmit = async event => { event.preventDefault(); try { const raw=$("expiresAt").value; await api("/api/admin/notifications", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({recipient:$("recipient").value,title:$("notificationTitle").value,body:$("notificationBody").value,severity:$("severity").value,expiresAt:raw ? new Date(raw).toISOString() : ""})}); $("status").textContent="Уведомление отправлено"; event.target.reset(); } catch(e) { $("status").textContent=e.message; } };
   if (token) showApp();
+
+  document.querySelectorAll('input,textarea,select').forEach(el => {
+    if (!el.labels?.length) el.setAttribute('aria-label',el.placeholder || ({severity:'Важность уведомления',expiresAt:'Срок действия уведомления',memberAction:'Действие с участником',userStatusFilter:'Статус пользователя',chatTypeFilter:'Тип чата'}[el.id]) || el.id);
+  });
+  ['users','registrations','chats','commits'].forEach(id => { const el=$(id); el.tabIndex=0; el.setAttribute('role','region'); el.setAttribute('aria-label',el.closest('section').querySelector('h2').textContent); });
+  $('loginStatus').setAttribute('role','alert'); $('status').setAttribute('role','status');
+  $('adminUsername').autocomplete='username'; $('adminPassword').autocomplete='current-password';
 </script>
 </body>
 </html>

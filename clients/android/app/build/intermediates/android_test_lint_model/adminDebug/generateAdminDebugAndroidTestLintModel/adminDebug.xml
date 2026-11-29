@@ -1,0 +1,35 @@
+<variant
+    name="adminDebug"
+    package="kz.zacklayr.tlschat.android"
+    minSdkVersion="26"
+    targetSdkVersion="35"
+    debuggable="true"
+    mergedManifest="build\intermediates\merged_manifest\adminDebug\processAdminDebugMainManifest\AndroidManifest.xml"
+    manifestMergeReport="build\outputs\logs\manifest-merger-admin-debug-report.txt"
+    partialResultsDir="build\intermediates\android_test_lint_partial_results\adminDebug\lintAnalyzeAdminDebugAndroidTest\out">
+  <buildFeatures
+      namespacing="REQUIRED"/>
+  <sourceProviders>
+  </sourceProviders>
+  <testSourceProviders>
+    <sourceProvider
+        manifests="src\androidTest\AndroidManifest.xml"
+        javaDirectories="src\androidTest\java;src\androidTestAdmin\java;src\androidTestDebug\java;src\androidTestAdminDebug\java;src\androidTest\kotlin;src\androidTestAdmin\kotlin;src\androidTestDebug\kotlin;src\androidTestAdminDebug\kotlin"
+        resDirectories="src\androidTest\res;src\androidTestAdmin\res;src\androidTestDebug\res;src\androidTestAdminDebug\res"
+        assetsDirectories="src\androidTest\assets;src\androidTestAdmin\assets;src\androidTestDebug\assets;src\androidTestAdminDebug\assets"
+        androidTest="true"/>
+  </testSourceProviders>
+  <testFixturesSourceProviders>
+  </testFixturesSourceProviders>
+  <manifestPlaceholders>
+    <placeholder
+        name="appLabel"
+        value="TLS Chat Admin" />
+  </manifestPlaceholders>
+  <artifact
+      type="INSTRUMENTATION_TEST"
+      applicationId="kz.zacklayr.tlschat.android.test"
+      generatedResourceFolders="build\generated\res\resValues\androidTest\admin\debug"
+      desugaredMethodsFiles="C:\Users\ZACKLAYR\.gradle\caches\9.6.0\transforms\a90eeb0d070978d13499a2881905e45f\transformed\D8BackportedDesugaredMethods.txt">
+  </artifact>
+</variant>

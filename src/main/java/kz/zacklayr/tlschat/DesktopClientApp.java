@@ -52,9 +52,58 @@ public final class DesktopClientApp {
     private JTextField composer;
     private JLabel status;
     private Timer refreshTimer;
+    private boolean pollingCalls;
+    private boolean pollingNotifications;
+    private boolean closed;
+    private boolean refreshingChats;
+    private boolean refreshingMessages;
+    private boolean sending;
+    private boolean updatingChats;
+    private boolean networkDialogOpen;
+    private JFrame dashboard;
+    private final java.util.prefs.Preferences preferences = java.util.prefs.Preferences.userNodeForPackage(DesktopClientApp.class);
+
+    @FunctionalInterface
+    private interface NetworkTask<T> { T run() throws Exception; }
+
+    private <T> void background(NetworkTask<T> task, java.util.function.Consumer<T> success,
+                                java.util.function.Consumer<Exception> failure) {
+        new javax.swing.SwingWorker<T, Void>() {
+            protected T doInBackground() throws Exception { return task.run(); }
+            protected void done() {
+                if (closed) return;
+                try { success.accept(get()); }
+                catch (Exception e) {
+                    Throwable cause = e instanceof java.util.concurrent.ExecutionException ? e.getCause() : e;
+                    failure.accept(cause instanceof Exception ex ? ex : e);
+                }
+            }
+        }.execute();
+    }
+
+    // Less frequent modal actions keep repainting and show progress while I/O runs off the EDT.
+    private <T> T network(NetworkTask<T> task) throws Exception {
+        if (!SwingUtilities.isEventDispatchThread()) return task.run();
+        javax.swing.JDialog progress = new javax.swing.JDialog(dashboard, "Connecting", true);
+        progress.setDefaultCloseOperation(javax.swing.JDialog.DO_NOTHING_ON_CLOSE);
+        progress.add(new JLabel("  Waiting for the server (up to 30 seconds)...  "));
+        progress.pack();
+        progress.setLocationRelativeTo(dashboard);
+        javax.swing.SwingWorker<T, Void> worker = new javax.swing.SwingWorker<>() {
+            protected T doInBackground() throws Exception { return task.run(); }
+            protected void done() { progress.dispose(); }
+        };
+        networkDialogOpen = true;
+        try {
+            worker.execute();
+            progress.setVisible(true);
+            return worker.get();
+        } catch (java.util.concurrent.ExecutionException e) {
+            throw e.getCause() instanceof Exception ex ? ex : e;
+        } finally { networkDialogOpen = false; progress.dispose(); }
+    }
     private WebSocketClient realtimeSocket;
     private boolean realtimeConnecting;
-    private String activeCallId;
     private String incomingCallId;
     private final Set<String> shownNotifications = new HashSet<>();
 
@@ -63,7 +112,10 @@ public final class DesktopClientApp {
     }
 
     public static void main(String[] args) {
-        String serverUrl = args.length == 0 ? "http://localhost:8080" : args[0];
+        try { javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName()); }
+        catch (Exception ignored) { }
+        String serverUrl = args.length == 0 ? java.util.prefs.Preferences.userNodeForPackage(DesktopClientApp.class)
+                .get("serverUrl", "http://localhost:8080") : args[0];
         SwingUtilities.invokeLater(() -> new DesktopClientApp(serverUrl).showLogin());
     }
 
@@ -85,15 +137,28 @@ public final class DesktopClientApp {
         form.add(new JLabel());
         form.add(login);
         login.addActionListener(event -> {
+            final String user = username.getText().trim();
+            final String secret = new String(password.getPassword());
             try {
                 serverUrl = trimServerUrl(server.getText());
-                token = login(username.getText().trim(), new String(password.getPassword()));
+                if (user.isBlank() || secret.isEmpty()) throw new IllegalArgumentException("Enter username and password");
+            } catch (Exception e) { showError(e); return; }
+            login.setEnabled(false);
+            login.setText("Connecting...");
+            background(() -> login(user, secret), session -> {
+                token = session;
+                preferences.put("serverUrl", serverUrl);
+                password.setText("");
                 frame.dispose();
                 showDashboard();
-            } catch (Exception e) {
-                showError(e);
-            }
+            }, error -> {
+                login.setEnabled(true);
+                login.setText("Login");
+                showError(error);
+            });
         });
+        frame.getRootPane().setDefaultButton(login);
+        frame.setMinimumSize(new java.awt.Dimension(480, 210));
         frame.add(form);
         frame.pack();
         frame.setLocationByPlatform(true);
@@ -102,10 +167,12 @@ public final class DesktopClientApp {
 
     private void showDashboard() {
         JFrame frame = new JFrame("TLS Chat - Employee client");
-        frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        dashboard = frame;
+        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.addWindowListener(new java.awt.event.WindowAdapter() {
             @Override
-            public void windowClosed(java.awt.event.WindowEvent event) {
+            public void windowClosing(java.awt.event.WindowEvent event) {
+                closed = true;
                 if (refreshTimer != null) refreshTimer.cancel();
                 if (realtimeSocket != null) realtimeSocket.close();
             }
@@ -113,7 +180,10 @@ public final class DesktopClientApp {
         chatList = new JList<>(chats);
         chatList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         chatList.addListSelectionListener(event -> {
-            if (!event.getValueIsAdjusting()) refreshMessages();
+            if (!event.getValueIsAdjusting() && !updatingChats) {
+                messages.setText("");
+                refreshMessages();
+            }
         });
         messages = new JTextArea();
         messages.setEditable(false);
@@ -127,10 +197,9 @@ public final class DesktopClientApp {
         JButton scheduleVideoCall = new JButton("Schedule video");
         JButton newChat = new JButton("New direct chat");
         JButton profile = new JButton("About me");
-        JButton audioCall = new JButton("Audio call");
-        JButton videoCall = new JButton("Video call");
-        JButton acceptCall = new JButton("Accept");
-        JButton endCall = new JButton("End call");
+        JButton audioCall = new JButton("Audio (browser)");
+        JButton videoCall = new JButton("Video (browser)");
+        JButton acceptCall = new JButton("Answer in browser");
         JButton webRtcClient = new JButton("Open WebRTC client");
         send.addActionListener(event -> sendMessage());
         composer.addActionListener(event -> sendMessage());
@@ -140,10 +209,9 @@ public final class DesktopClientApp {
         scheduleVideoCall.addActionListener(event -> scheduleCall("video"));
         newChat.addActionListener(event -> createDirectChat(frame));
         profile.addActionListener(event -> editProfile(frame));
-        audioCall.addActionListener(event -> startCall("audio"));
-        videoCall.addActionListener(event -> startCall("video"));
-        acceptCall.addActionListener(event -> acceptIncomingCall());
-        endCall.addActionListener(event -> endActiveCall());
+        audioCall.addActionListener(event -> openWebRtcClient());
+        videoCall.addActionListener(event -> openWebRtcClient());
+        acceptCall.addActionListener(event -> openWebRtcClient());
         webRtcClient.addActionListener(event -> openWebRtcClient());
         status = new JLabel("Connected");
         JPanel bottom = new JPanel(new BorderLayout(6, 6));
@@ -160,9 +228,9 @@ public final class DesktopClientApp {
         actions.add(audioCall);
         actions.add(videoCall);
         actions.add(acceptCall);
-        actions.add(endCall);
+        // Media and call lifecycle are handled by the browser WebRTC client.
         actions.add(webRtcClient);
-        bottom.add(actions, BorderLayout.EAST);
+        bottom.add(actions, BorderLayout.SOUTH);
         JPanel right = new JPanel(new BorderLayout());
         right.add(new JScrollPane(messages), BorderLayout.CENTER);
         right.add(bottom, BorderLayout.SOUTH);
@@ -173,7 +241,8 @@ public final class DesktopClientApp {
         split.setDividerLocation(240);
         frame.add(split, BorderLayout.CENTER);
         frame.add(status, BorderLayout.SOUTH);
-        frame.setSize(900, 600);
+        frame.setSize(1050, 700);
+        frame.setMinimumSize(new java.awt.Dimension(850, 550));
         frame.setLocationByPlatform(true);
         frame.setVisible(true);
         connectRealtime();
@@ -183,6 +252,7 @@ public final class DesktopClientApp {
             @Override
             public void run() {
                 SwingUtilities.invokeLater(() -> {
+                    if (closed || networkDialogOpen) return;
                     refreshChats();
                     if (chatList.getSelectedValue() != null) refreshMessages();
                     pollIncomingCalls();
@@ -216,7 +286,7 @@ public final class DesktopClientApp {
     }
 
     private void connectRealtime() {
-        if (token == null || token.isBlank() || (realtimeSocket != null
+        if (closed || token == null || token.isBlank() || (realtimeSocket != null
                 && realtimeSocket.getReadyState() != ReadyState.CLOSED) || realtimeConnecting) return;
         realtimeConnecting = true;
         Thread ticketRequest = new Thread(() -> {
@@ -236,6 +306,7 @@ public final class DesktopClientApp {
     }
 
     private void openRealtimeSocket(String ticket) {
+        if (closed) return;
         try {
             String websocketBase = serverUrl.replaceFirst("^https", "wss").replaceFirst("^http", "ws");
             URI endpoint = URI.create(websocketBase + "/ws/?ticket="
@@ -308,24 +379,22 @@ public final class DesktopClientApp {
     }
 
     private void checkNotifications() {
-        try {
-            for (String object : objects(request("GET", "/api/notifications", null, token))) {
+        if (pollingNotifications) return;
+        pollingNotifications = true;
+        background(() -> request("GET", "/api/notifications", null, token), response -> {
+            pollingNotifications = false;
+            for (String object : objects(response)) {
                 String id = jsonValue(object, "id");
                 if (!shownNotifications.add(id)) continue;
                 String title = jsonValue(object, "title");
                 String body = jsonValue(object, "body");
-                String severity = jsonValue(object, "severity");
-                if ("emergency".equals(severity)) {
-                    JOptionPane.showMessageDialog(null, body, "EMERGENCY: " + title,
-                            JOptionPane.WARNING_MESSAGE);
-                } else {
-                    status.setText(title + ": " + body);
-                }
-                request("POST", "/api/notifications/" + encode(id) + "/read", null, token);
+                if ("emergency".equals(jsonValue(object, "severity")))
+                    JOptionPane.showMessageDialog(dashboard, body, "EMERGENCY: " + title, JOptionPane.WARNING_MESSAGE);
+                else status.setText(title + ": " + body);
+                background(() -> request("POST", "/api/notifications/" + encode(id) + "/read", null, token),
+                        ignored -> {}, error -> shownNotifications.remove(id));
             }
-        } catch (Exception e) {
-            status.setText("Notification check failed: " + e.getMessage());
-        }
+        }, error -> { pollingNotifications = false; status.setText("Notification check failed: " + error.getMessage()); });
     }
 
     private String login(String username, String password) throws Exception {
@@ -335,20 +404,29 @@ public final class DesktopClientApp {
     }
 
     private void refreshChats() {
-        try {
-            List<ChatItem> loaded = parseChats(request("GET", "/api/chats", null, token));
-            String selected = chatList == null || chatList.getSelectedValue() == null
-                    ? "" : chatList.getSelectedValue().id();
-            chats.clear();
-            loaded.forEach(chats::addElement);
-            subscribeRealtimeChats();
-            for (int i = 0; i < chats.size(); i++) {
-                if (chats.get(i).id().equals(selected)) chatList.setSelectedIndex(i);
+        if (refreshingChats || closed) return;
+        refreshingChats = true;
+        background(() -> parseChats(request("GET", "/api/chats", null, token)), loaded -> {
+            refreshingChats = false;
+            ChatItem selected = chatList.getSelectedValue();
+            List<ChatItem> previous = java.util.Collections.list(chats.elements());
+            if (!previous.equals(loaded)) {
+                updatingChats = true;
+                try {
+                    chats.clear();
+                    loaded.forEach(chats::addElement);
+                    if (selected != null) {
+                        for (int i = 0; i < chats.size(); i++) {
+                            if (chats.get(i).id().equals(selected.id())) chatList.setSelectedIndex(i);
+                        }
+                    }
+                    if (chatList.getSelectedIndex() < 0 && !chats.isEmpty()) chatList.setSelectedIndex(0);
+                } finally { updatingChats = false; }
+                if (chats.isEmpty()) messages.setText("No available chats");
+                else refreshMessages();
+                subscribeRealtimeChats();
             }
-            status.setText("Connected · " + loaded.size() + " chats");
-        } catch (Exception e) {
-            status.setText("Connection error: " + e.getMessage());
-        }
+        }, error -> { refreshingChats = false; status.setText("Connection error: " + error.getMessage()); });
     }
 
     private void createDirectChat(JFrame parent) {
@@ -398,29 +476,37 @@ public final class DesktopClientApp {
 
     private void refreshMessages() {
         ChatItem chat = chatList.getSelectedValue();
-        if (chat == null) return;
-        try {
-            String response = request("GET", "/api/chats/" + encode(chat.id()), null, token);
-            messages.setText(formatMessages(response));
-            messages.setCaretPosition(messages.getDocument().getLength());
+        if (chat == null || refreshingMessages || closed) return;
+        refreshingMessages = true;
+        background(() -> request("GET", "/api/chats/" + encode(chat.id()), null, token), response -> {
+            refreshingMessages = false;
+            if (!chat.equals(chatList.getSelectedValue())) { refreshMessages(); return; }
+            String text = formatMessages(response);
+            if (!text.equals(messages.getText())) {
+                int caret = messages.getCaretPosition();
+                boolean atEnd = caret >= messages.getDocument().getLength();
+                messages.setText(text);
+                messages.setCaretPosition(atEnd ? text.length() : Math.min(caret, text.length()));
+            }
             sendRealtimeRead(chat.id());
-        } catch (Exception e) {
-            status.setText("Could not load messages: " + e.getMessage());
-        }
+        }, error -> { refreshingMessages = false; status.setText("Could not load messages: " + error.getMessage()); });
     }
 
     private void sendMessage() {
         ChatItem chat = chatList.getSelectedValue();
-        String text = composer.getText().trim();
-        if (chat == null || text.isBlank()) return;
-        try {
-            request("POST", "/api/chats/" + encode(chat.id()) + "/messages",
-                    "{\"text\":\"" + escape(text) + "\"}", token);
+        String draft = composer.getText();
+        if (chat == null) { status.setText("Choose a chat first"); return; }
+        if (draft.isBlank() || sending) return;
+        sending = true;
+        composer.setEnabled(false);
+        background(() -> request("POST", "/api/chats/" + encode(chat.id()) + "/messages",
+                "{\"text\":\"" + escape(draft.trim()) + "\"}", token), response -> {
+            sending = false;
+            composer.setEnabled(true);
             composer.setText("");
+            composer.requestFocusInWindow();
             refreshMessages();
-        } catch (Exception e) {
-            showError(e);
-        }
+        }, error -> { sending = false; composer.setEnabled(true); showError(error); });
     }
 
     private void uploadAttachment(JFrame parent) {
@@ -450,7 +536,9 @@ public final class DesktopClientApp {
     private void loadCallHistory() {
         try {
             String response = request("GET", "/api/calls/history?limit=20", null, token);
-            messages.setText(formatCalls(response));
+            JTextArea history = new JTextArea(formatCalls(response), 16, 60);
+            history.setEditable(false);
+            JOptionPane.showMessageDialog(dashboard, new JScrollPane(history), "Call history", JOptionPane.PLAIN_MESSAGE);
         } catch (Exception e) {
             showError(e);
         }
@@ -483,67 +571,33 @@ public final class DesktopClientApp {
         }
     }
 
-    private void startCall(String mediaType) {
-        ChatItem chat = chatList.getSelectedValue();
-        if (chat == null) return;
-        try {
-            String peer = jsonValue(request("GET", "/api/chats/" + encode(chat.id()) + "/peer", null, token), "username");
-            String response = request("POST", "/api/calls", "{\"chatId\":\"" + escape(chat.id())
-                    + "\",\"username\":\"" + escape(peer) + "\",\"mediaType\":\""
-                    + escape(mediaType) + "\"}", token);
-            activeCallId = jsonValue(response, "id");
-            status.setText("Call ringing (" + mediaType + "); native media capture requires the WebRTC client");
-        } catch (Exception e) {
-            showError(e);
-        }
-    }
+
 
     private void pollIncomingCalls() {
-        try {
-            String response = request("GET", "/api/calls/incoming", null, token);
+        if (pollingCalls) return;
+        pollingCalls = true;
+        background(() -> request("GET", "/api/calls/incoming", null, token), response -> {
+            pollingCalls = false;
             List<String> calls = objects(response);
-            if (!calls.isEmpty()) {
-                incomingCallId = jsonValue(calls.get(0), "id");
-                status.setText("Incoming " + jsonValue(calls.get(0), "mediaType") + " call — press Accept");
-            }
-        } catch (Exception ignored) {
-        }
+            incomingCallId = calls.isEmpty() ? null : jsonValue(calls.get(0), "id");
+            if (incomingCallId != null) status.setText("Incoming call — answer in the browser (camera/audio are not native)");
+        }, error -> pollingCalls = false);
     }
 
-    private void acceptIncomingCall() {
-        if (incomingCallId == null) return;
-        try {
-            request("POST", "/api/calls/" + encode(incomingCallId) + "/events",
-                    "{\"type\":\"accept\",\"payload\":\"\"}", token);
-            activeCallId = incomingCallId;
-            incomingCallId = null;
-            status.setText("Call accepted; native media capture requires the WebRTC client");
-        } catch (Exception e) {
-            showError(e);
-        }
-    }
 
-    private void endActiveCall() {
-        if (activeCallId == null) return;
-        try {
-            request("POST", "/api/calls/" + encode(activeCallId) + "/events",
-                    "{\"type\":\"end\",\"payload\":\"\"}", token);
-            activeCallId = null;
-            status.setText("Call ended");
-        } catch (Exception e) {
-            showError(e);
-        }
-    }
+
+
 
     private String request(String method, String path, String body, String authorization) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(serverUrl + path))
+                .timeout(Duration.ofSeconds(30))
                 .header("Content-Type", "application/json");
         if (authorization != null) builder.header("Authorization", "Bearer " + authorization);
         HttpRequest request = builder.method(method, body == null
                 ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body)).build();
-        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response = network(() -> http.send(request, HttpResponse.BodyHandlers.ofString()));
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IllegalStateException("HTTP " + response.statusCode());
+            throw new IllegalStateException(response.statusCode() == 401 ? "Session expired or invalid credentials. Sign in again." : "Server returned HTTP " + response.statusCode());
         }
         return response.body();
     }
@@ -551,13 +605,14 @@ public final class DesktopClientApp {
     private String requestBytes(String method, String path, byte[] body, String authorization,
                                 String filename, String contentType) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(serverUrl + path))
+                .timeout(Duration.ofSeconds(30))
                 .header("Content-Type", contentType)
                 .header("X-Filename", filename);
         if (authorization != null) builder.header("Authorization", "Bearer " + authorization);
-        HttpResponse<String> response = http.send(builder.method(method, HttpRequest.BodyPublishers.ofByteArray(body)).build(),
-                HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response = network(() -> http.send(builder.method(method, HttpRequest.BodyPublishers.ofByteArray(body)).build(),
+                HttpResponse.BodyHandlers.ofString()));
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IllegalStateException("HTTP " + response.statusCode());
+            throw new IllegalStateException(response.statusCode() == 401 ? "Session expired or invalid credentials. Sign in again." : "Server returned HTTP " + response.statusCode());
         }
         return response.body();
     }
@@ -644,12 +699,16 @@ public final class DesktopClientApp {
         if (!result.startsWith("http://") && !result.startsWith("https://")) {
             throw new IllegalArgumentException("Server URL must use HTTP or HTTPS");
         }
+        URI uri = URI.create(result);
+        if (uri.getHost() == null || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null) {
+            throw new IllegalArgumentException("Enter a server address, without credentials, query or fragment");
+        }
         return result;
     }
 
     private static String escape(String value) {
         return value.replace("\\", "\\\\").replace("\"", "\\\"")
-                .replace("\r", "\\r").replace("\n", "\\n");
+                .replace("\r", "\\r").replace("\n", "\\n").replace("\t", "\\t");
     }
 
     private static void showError(Exception e) {

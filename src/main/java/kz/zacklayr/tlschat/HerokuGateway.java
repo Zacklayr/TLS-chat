@@ -23,30 +23,45 @@ public final class HerokuGateway implements AutoCloseable {
     private final ChatServer chatServer;
     private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
     private volatile ServerSocket listener;
+    private final java.util.Set<Socket> sockets = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private boolean closed;
+    private boolean started;
 
     public HerokuGateway(int externalPort, int httpPort, int websocketPort, Path database)
             throws IOException, SQLException {
         this.externalPort = externalPort;
         this.httpPort = httpPort;
         this.websocketPort = websocketPort;
-        System.setProperty("tlschat.wsPort", Integer.toString(websocketPort));
-        this.chatServer = new ChatServer(httpPort, database);
+        this.chatServer = new ChatServer(httpPort, database, websocketPort, "127.0.0.1");
     }
 
-    public void start() throws IOException {
-        chatServer.start();
-        listener = new ServerSocket(externalPort, 100, InetAddress.getByName("0.0.0.0"));
-        workers.submit(() -> {
-            while (!listener.isClosed()) {
-                try {
-                    Socket client = listener.accept();
-                    workers.submit(() -> proxy(client));
-                } catch (IOException e) {
-                    if (!listener.isClosed()) e.printStackTrace();
+    public synchronized void start() throws IOException {
+        if (closed || started) throw new IllegalStateException("Gateway already started or closed");
+        try {
+            listener = new ServerSocket(externalPort, 100, InetAddress.getByName("0.0.0.0"));
+            chatServer.start();
+            started = true;
+            workers.submit(() -> {
+                while (!listener.isClosed()) {
+                    try {
+                        Socket client = listener.accept();
+                        synchronized (this) {
+                            if (closed) { client.close(); break; }
+                            sockets.add(client);
+                            workers.submit(() -> proxy(client));
+                        }
+                    } catch (IOException e) {
+                        if (!listener.isClosed()) close();
+                    }
                 }
-            }
-        });
+            });
+        } catch (IOException | RuntimeException e) {
+            close();
+            throw e;
+        }
     }
+
+    public int port() { return listener == null ? -1 : listener.getLocalPort(); }
 
     private void proxy(Socket client) {
         try (client) {
@@ -54,17 +69,25 @@ public final class HerokuGateway implements AutoCloseable {
             InputStream input = client.getInputStream();
             byte[] request = readHeaders(input);
             if (request == null) return;
-            int backendPort = isWebSocketUpgrade(request) ? websocketPort : httpPort;
+            int backendPort = isWebSocketUpgrade(request) ? chatServer.websocketPort() : chatServer.port();
             try (Socket backend = new Socket(InetAddress.getLoopbackAddress(), backendPort)) {
+                synchronized (this) {
+                    if (closed) return;
+                    sockets.add(backend);
+                }
                 backend.getOutputStream().write(request);
                 backend.getOutputStream().flush();
                 client.setSoTimeout(0);
                 Thread upstream = Thread.ofVirtual().start(() -> copy(input, backend));
                 copy(backend.getInputStream(), client);
                 upstream.interrupt();
+                sockets.remove(backend);
             }
         } catch (IOException ignored) {
             // Client disconnects are normal for keep-alive and WebSocket connections.
+        } finally {
+            sockets.remove(client);
+            sockets.removeIf(Socket::isClosed);
         }
     }
 
@@ -90,7 +113,8 @@ public final class HerokuGateway implements AutoCloseable {
     }
 
     private static void copy(InputStream input, Socket target) {
-        try (OutputStream output = target.getOutputStream()) {
+        try {
+            OutputStream output = target.getOutputStream();
             input.transferTo(output);
             output.flush();
         } catch (IOException ignored) {
@@ -100,8 +124,12 @@ public final class HerokuGateway implements AutoCloseable {
     }
 
     @Override
-    public void close() {
+    public synchronized void close() {
+        if (closed) return;
+        closed = true;
         try { if (listener != null) listener.close(); } catch (IOException ignored) { }
+        sockets.forEach(socket -> { try { socket.close(); } catch (IOException ignored) { } });
+        sockets.clear();
         workers.shutdownNow();
         chatServer.close();
     }

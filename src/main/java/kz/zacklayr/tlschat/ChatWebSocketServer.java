@@ -24,10 +24,29 @@ public final class ChatWebSocketServer extends WebSocketServer implements AutoCl
     }
 
     public ChatWebSocketServer(int port, ChatRepository repository, WebSocketTicketStore ticketStore) {
-        super(new InetSocketAddress(port));
+        this(new InetSocketAddress(port), repository, ticketStore);
+    }
+
+    ChatWebSocketServer(InetSocketAddress address, ChatRepository repository, WebSocketTicketStore ticketStore) {
+        super(address);
         this.repository = repository;
         this.ticketStore = ticketStore;
         setReuseAddr(true);
+    }
+
+    private final java.util.concurrent.CountDownLatch startup = new java.util.concurrent.CountDownLatch(1);
+    private volatile Exception startupError;
+
+    public void startAndAwait() {
+        start();
+        try {
+            if (!startup.await(10, java.util.concurrent.TimeUnit.SECONDS))
+                throw new IllegalStateException("WebSocket startup timed out");
+            if (startupError != null) throw new IllegalStateException("WebSocket startup failed", startupError);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("WebSocket startup interrupted", e);
+        }
     }
 
     @Override
@@ -46,6 +65,8 @@ public final class ChatWebSocketServer extends WebSocketServer implements AutoCl
             repository.updatePresence(account.username(), "online");
             connection.send("{\"type\":\"ready\",\"username\":\"" + escape(account.username()) + "\"}");
             broadcastPresence(account.username(), "online");
+        } catch (IllegalArgumentException e) {
+            connection.close(1008, "Invalid authentication");
         } catch (SQLException e) {
             connection.close(1011, "Database error");
         }
@@ -65,6 +86,7 @@ public final class ChatWebSocketServer extends WebSocketServer implements AutoCl
             return;
         }
         try {
+            if (!isApproved(connection)) return;
             String type = field(rawMessage, "type");
             if ("subscribe".equals(type)) {
                 String chatId = field(rawMessage, "chatId");
@@ -91,13 +113,8 @@ public final class ChatWebSocketServer extends WebSocketServer implements AutoCl
                     broadcast(chatId, repository.addMessage(chatId, "AI Helpdesk Bot", "",
                             reply.text() + " Категория: " + reply.category() + (reply.urgent() ? " [СРОЧНО]" : "")));
                 } else if ("marsel-cat".equals(chatId)) {
-                    String[] replies = {
-                            "Мяу! 🐾 Марсель желает удачи и спокойного рабочего дня!",
-                            "Мурр! Сделай паузу на пять минут и попей чай 🍵.",
-                            "Мяу-мяу! 🐱 Уровень стресса снижен, можно продолжать работу!"
-                    };
-                    String reply = replies[(int) (Math.random() * replies.length)];
-                    broadcast(chatId, repository.addMessage(chatId, "Марсель 🐾", "", reply));
+                    broadcast(chatId, repository.addMessage(chatId, MarselBot.NAME, "",
+                            MarselBot.reply(java.nio.file.Path.of("photos", "marsel"))));
                 }
                 return;
             }
@@ -116,8 +133,7 @@ public final class ChatWebSocketServer extends WebSocketServer implements AutoCl
                 boolean active = "true".equalsIgnoreCase(field(rawMessage, "active"));
                 ChatRepository.UserAccount account = repository.findApprovedUser(username);
                 String displayName = "anonymous".equals(chatId)
-                        ? "Участник"
-                        : (account == null ? username : account.displayName());
+                        ? "\u0423\u0447\u0430\u0441\u0442\u043d\u0438\u043a" : account.displayName();
                 broadcastTyping(chatId, displayName, active);
                 return;
             }
@@ -150,12 +166,18 @@ public final class ChatWebSocketServer extends WebSocketServer implements AutoCl
         });
     }
 
+    private boolean isApproved(WebSocket connection) throws SQLException {
+        if (repository.findApprovedUser(users.get(connection)) != null) return true;
+        connection.close(1008, "Account access revoked");
+        return false;
+    }
+
     private boolean canReceive(WebSocket connection, String chatId) {
         if (!connection.isOpen()) return false;
         String username = users.get(connection);
         if (username == null) return false;
         try {
-            return repository.isChatMember(chatId, username);
+            return isApproved(connection) && repository.isChatMember(chatId, username);
         } catch (SQLException e) {
             return false;
         }
@@ -174,7 +196,7 @@ public final class ChatWebSocketServer extends WebSocketServer implements AutoCl
                 + escape(notification.body()) + "\",\"severity\":\"" + escape(notification.severity())
                 + "\",\"createdAt\":\"" + notification.createdAt() + "\"}}";
         users.forEach((connection, username) -> {
-            if ((recipient.isBlank() || recipient.equals(username)) && connection.isOpen()) {
+            if ((recipient.isBlank() || recipient.equals(username)) && canReceiveGlobal(connection)) {
                 connection.send(payload);
             }
         });
@@ -184,11 +206,16 @@ public final class ChatWebSocketServer extends WebSocketServer implements AutoCl
         return username != null && users.containsValue(username);
     }
 
+    private boolean canReceiveGlobal(WebSocket connection) {
+        try { return connection.isOpen() && isApproved(connection); }
+        catch (SQLException e) { return false; }
+    }
+
     private void broadcastPresence(String username, String presence) {
         String payload = "{\"type\":\"presence\",\"username\":\"" + escape(username)
                 + "\",\"presence\":\"" + escape(presence) + "\"}";
         users.keySet().forEach(connection -> {
-            if (connection.isOpen()) connection.send(payload);
+            if (canReceiveGlobal(connection)) connection.send(payload);
         });
     }
 
@@ -229,11 +256,13 @@ public final class ChatWebSocketServer extends WebSocketServer implements AutoCl
 
     @Override
     public void onError(WebSocket connection, Exception exception) {
+        if (connection == null) { startupError = exception; startup.countDown(); }
         if (connection != null) connection.close(1011, "Realtime transport error");
     }
 
     @Override
     public void onStart() {
+        startup.countDown();
     }
 
     @Override

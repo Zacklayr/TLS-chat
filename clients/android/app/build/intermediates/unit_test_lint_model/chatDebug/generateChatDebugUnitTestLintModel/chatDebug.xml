@@ -1,0 +1,31 @@
+<variant
+    name="chatDebug"
+    package="kz.zacklayr.tlschat.android"
+    minSdkVersion="26"
+    targetSdkVersion="35"
+    debuggable="true"
+    mergedManifest="build\intermediates\merged_manifest\chatDebug\processChatDebugMainManifest\AndroidManifest.xml"
+    manifestMergeReport="build\outputs\logs\manifest-merger-chat-debug-report.txt"
+    partialResultsDir="build\intermediates\unit_test_lint_partial_results\chatDebug\lintAnalyzeChatDebugUnitTest\out">
+  <buildFeatures
+      namespacing="REQUIRED"/>
+  <sourceProviders>
+  </sourceProviders>
+  <testSourceProviders>
+    <sourceProvider
+        manifests="src\test\AndroidManifest.xml"
+        javaDirectories="src\test\java;src\testChat\java;src\testDebug\java;src\testChatDebug\java;src\test\kotlin;src\testChat\kotlin;src\testDebug\kotlin;src\testChatDebug\kotlin"
+        assetsDirectories="src\test\assets;src\testChat\assets;src\testDebug\assets;src\testChatDebug\assets"
+        unitTest="true"/>
+  </testSourceProviders>
+  <testFixturesSourceProviders>
+  </testFixturesSourceProviders>
+  <manifestPlaceholders>
+    <placeholder
+        name="appLabel"
+        value="TLS Chat" />
+  </manifestPlaceholders>
+  <artifact
+      type="UNIT_TEST">
+  </artifact>
+</variant>
