@@ -527,10 +527,10 @@
 <script>
   let chats = [];
   let currentUser = null;
-  let authToken = localStorage.getItem("tlsChatToken");
+  let authToken = null;
   const browserHandoffCode = new URLSearchParams(location.search).get("handoff");
   try {
-    currentUser = JSON.parse(localStorage.getItem("tlsChatUser") || "null");
+    currentUser = JSON.parse(sessionStorage.getItem("tlsChatUser") || "null");
   } catch (_) {
     currentUser = null;
   }
@@ -545,6 +545,17 @@
   let filter = "all";
   const $ = id => document.getElementById(id);
   const esc = s => s.replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const safeMediaUrl = raw => {
+    const decoded = String(raw).replace(/&amp;/g, "&").replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+    try {
+      const url = new URL(decoded, window.location.origin);
+      if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+      return esc(url.href);
+    } catch (_) {
+      return "";
+    }
+  };
   const initials = n => n.trim().slice(0, 1).toUpperCase();
   const now = () => new Date().toTimeString().slice(0, 5);
   const fmtTime = t => {
@@ -575,10 +586,9 @@
     const response = await fetch(`/api/browser-handoff?code=${encodeURIComponent(browserHandoffCode)}`);
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || "WebRTC handoff expired");
-    authToken = result.token;
+    authToken = "cookie";
     currentUser = result;
-    localStorage.setItem("tlsChatToken", authToken);
-    localStorage.setItem("tlsChatUser", JSON.stringify(result));
+    sessionStorage.setItem("tlsChatUser", JSON.stringify(result));
     history.replaceState(null, "", location.pathname + location.hash);
     return true;
   }
@@ -766,8 +776,16 @@
       prev = m.from;
 
       let text = esc(m.text).replace(/@(\w+)/g, '<span class="mention">@$1</span>');
-      text = text.replace(/\[photo:(.+?)\]/g, '<a href="$1" target="_blank"><img class="chat-photo" src="$1" alt="Фото Марселя" title="Нажмите, чтобы открыть фото"></a>');
-      text = text.replace(/\[file:(.+?)\|(.+?)\]/g, '<a href="$1" target="_blank" rel="noreferrer">📎 $2</a>');
+      text = text.replace(/\[photo:(.+?)\]/g, (_, rawUrl) => {
+        const url = safeMediaUrl(rawUrl);
+        return url ? `<a href="${url}" target="_blank" rel="noopener noreferrer"><img class="chat-photo" src="${url}" alt="Фото Марселя" title="Нажмите, чтобы открыть фото"></a>`
+          : '<span class="muted">Фото заблокировано</span>';
+      });
+      text = text.replace(/\[file:(.+?)\|(.+?)\]/g, (_, rawUrl, name) => {
+        const url = safeMediaUrl(rawUrl);
+        return url ? `<a href="${url}" target="_blank" rel="noopener noreferrer">📎 ${name}</a>`
+          : '<span class="muted">Вложение заблокировано</span>';
+      });
 
       const senderHeader = !isOut
         ? `<div class="sender-header">
@@ -1143,7 +1161,7 @@
   });
 
   function authHeaders(headers = {}) {
-    return authToken ? { ...headers, Authorization: `Bearer ${authToken}` } : headers;
+    return { ...headers };
   }
 
   async function checkNotifications() {
@@ -1208,10 +1226,9 @@
       status.textContent = result.error;
       return;
     }
-    authToken = result.token;
+    authToken = "cookie";
     currentUser = result;
-    localStorage.setItem("tlsChatToken", authToken);
-    localStorage.setItem("tlsChatUser", JSON.stringify(result));
+    sessionStorage.setItem("tlsChatUser", JSON.stringify(result));
     $("empty").style.display = "none";
     await activateAuthenticatedSession();
   });
@@ -1256,6 +1273,7 @@
       realtimeSocket = null;
       localStorage.removeItem("tlsChatToken");
       localStorage.removeItem("tlsChatUser");
+      sessionStorage.removeItem("tlsChatUser");
       chats = [];
       current = null;
       $("logout").style.display = "none";
@@ -1274,6 +1292,7 @@
     } catch (_) {
       localStorage.removeItem("tlsChatToken");
       localStorage.removeItem("tlsChatUser");
+      sessionStorage.removeItem("tlsChatUser");
       authToken = null;
       currentUser = null;
       document.body.classList.remove("signed-in");

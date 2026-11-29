@@ -54,8 +54,7 @@ public final class ChatWebSocketServer extends WebSocketServer implements AutoCl
         try {
             String ticketUsername = ticketStore.consume(queryValue(handshake.getResourceDescriptor(), "ticket"));
             ChatRepository.UserAccount account = ticketUsername == null
-                    ? userFromSession(queryValue(handshake.getResourceDescriptor(), "token"))
-                    : repository.findApprovedUser(ticketUsername);
+                    ? null : repository.findApprovedUser(ticketUsername);
             if (account == null) {
                 connection.close(1008, "Authentication required");
                 return;
@@ -70,12 +69,6 @@ public final class ChatWebSocketServer extends WebSocketServer implements AutoCl
         } catch (SQLException e) {
             connection.close(1011, "Database error");
         }
-    }
-
-    private ChatRepository.UserAccount userFromSession(String token) throws SQLException {
-        ChatRepository.Session session = repository.findSession(token);
-        return session == null || !"USER".equals(session.role())
-                ? null : repository.findApprovedUser(session.username());
     }
 
     @Override

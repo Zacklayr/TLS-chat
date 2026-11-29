@@ -108,11 +108,11 @@
 </main>
 <a href="/corporate?role=admin" style="position:fixed;right:16px;top:16px;z-index:10;padding:10px;border:1px solid var(--line);border-radius:6px;color:var(--accent);background:var(--panel)">Компания и поддержка</a>
 <script>
-  let token = localStorage.getItem("tlsChatAdminToken") || "";
+  let token = "";
   let cachedUsers = [], cachedChats = [], cachedRegistrations = [];
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
-  const headers = (extra = {}) => token ? {...extra, Authorization:`Bearer ${token}`} : extra;
+  const headers = (extra = {}) => ({...extra});
   async function api(path, options = {}) {
     const response = await fetch(path, {...options, headers:headers(options.headers || {})});
     const body = await response.json().catch(() => ({}));
@@ -207,8 +207,8 @@
     } catch (e) { $("commits").innerHTML = `<span class="muted">${esc(e.message)}. Задайте GITHUB_REPOSITORY и GITHUB_TOKEN.</span>`; }
   }
   $("commentForm").onsubmit = async event => { event.preventDefault(); try { await api(`/api/admin/github/commits/${encodeURIComponent($("commitSha").value)}/comments`, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body:$("commitComment").value})}); $("status").textContent="Комментарий опубликован"; $("commitComment").value=""; } catch(e) { $("status").textContent=e.message; } };
-  $("loginForm").onsubmit = async event => { event.preventDefault(); try { const result=await api("/api/admin/login", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:$("adminUsername").value,password:$("adminPassword").value})}); token=result.token; localStorage.setItem("tlsChatAdminToken",token); showApp(); } catch(e) { $("loginStatus").textContent=e.message; } };
-  $("logout").onclick = () => { token=""; localStorage.removeItem("tlsChatAdminToken"); $("app").style.display="none"; $("loginPanel").style.display="block"; };
+  $("loginForm").onsubmit = async event => { event.preventDefault(); try { await api("/api/admin/login", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:$("adminUsername").value,password:$("adminPassword").value})}); token="cookie"; showApp(); } catch(e) { $("loginStatus").textContent=e.message; } };
+  $("logout").onclick = async () => { try { await fetch("/api/logout", {method:"POST", credentials:"same-origin"}); } finally { token=""; localStorage.removeItem("tlsChatAdminToken"); $("app").style.display="none"; $("loginPanel").style.display="block"; } };
   $("refreshUsers").onclick = loadUsers; $("refreshChats").onclick = loadChats; $("refreshRegistrations").onclick = loadRegistrations; $("refreshCommits").onclick = loadCommits;
   ["userSearch","userStatusFilter","registrationSearch","chatSearch","chatTypeFilter"].forEach(id => $(id).addEventListener("input", applyFilters));
   async function loadChatMembers() {

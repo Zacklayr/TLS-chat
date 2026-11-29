@@ -30,6 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import java.util.UUID;
 
@@ -45,6 +46,7 @@ public final class ChatServer implements AutoCloseable {
     private final GitHubService githubService = new GitHubService();
     private final ScheduledExecutorService scheduledCallDispatcher = Executors.newSingleThreadScheduledExecutor();
     private final Map<String, LoginThrottle> loginThrottle = new ConcurrentHashMap<>();
+    private final AtomicLong lastThrottleCleanupMillis = new AtomicLong();
     private final Map<String, BrowserHandoff> browserHandoffs = new ConcurrentHashMap<>();
     private final WebSocketTicketStore webSocketTickets = new WebSocketTicketStore();
     private ChatWebSocketServer webSocketServer;
@@ -167,11 +169,11 @@ public final class ChatServer implements AutoCloseable {
     }
 
     private ChatRepository.UserAccount authenticatedUser(HttpExchange exchange) throws SQLException {
-        String header = exchange.getRequestHeaders().getFirst("Authorization");
-        if (header == null || !header.startsWith("Bearer ")) {
+        String token = sessionToken(exchange);
+        if (token == null) {
             return null;
         }
-        ChatRepository.Session session = repository.findSession(header.substring("Bearer ".length()).trim());
+        ChatRepository.Session session = repository.findSession(token);
         return session == null || !"USER".equals(session.role())
                 ? null : repository.findApprovedUser(session.username());
     }
@@ -199,6 +201,7 @@ public final class ChatServer implements AutoCloseable {
             loginThrottle.remove(throttleKey);
             String token = repository.createSession("USER", account.username());
             repository.updatePresence(account.username(), "online");
+            setSessionCookie(exchange, token, 86400);
             writeJson(exchange, 200, "{\"token\":\"" + token + "\",\"username\":\"" +
                     escape(account.username()) + "\",\"displayName\":\"" +
                     escape(account.displayName()) + "\",\"profession\":\"" +
@@ -239,6 +242,7 @@ public final class ChatServer implements AutoCloseable {
                     return;
                 }
                 String token = repository.createSession("USER", handoff.account().username());
+                setSessionCookie(exchange, token, 86400);
                 writeJson(exchange, 200, loginJson(token, handoff.account()));
                 return;
             }
@@ -303,6 +307,7 @@ public final class ChatServer implements AutoCloseable {
     }
 
     private boolean loginAllowed(String key) {
+        cleanupLoginThrottle();
         LoginThrottle state = loginThrottle.get(key);
         if (state == null) return true;
         if (!Instant.MIN.equals(state.blockedUntil())) {
@@ -321,15 +326,29 @@ public final class ChatServer implements AutoCloseable {
         });
     }
 
+    private void cleanupLoginThrottle() {
+        long nowMillis = System.currentTimeMillis();
+        long lastCleanup = lastThrottleCleanupMillis.get();
+        if (loginThrottle.size() < 4096
+                || nowMillis - lastCleanup < TimeUnit.MINUTES.toMillis(1)
+                || !lastThrottleCleanupMillis.compareAndSet(lastCleanup, nowMillis)) {
+            return;
+        }
+        Instant now = Instant.now();
+        loginThrottle.entrySet().removeIf(entry -> {
+            Instant blockedUntil = entry.getValue().blockedUntil();
+            return Instant.MIN.equals(blockedUntil) || !blockedUntil.isAfter(now);
+        });
+    }
+
     private void handleLogout(HttpExchange exchange) throws IOException {
         try {
             if (!"POST".equals(exchange.getRequestMethod())) {
                 writeJson(exchange, 405, "{\"error\":\"Method not allowed\"}");
                 return;
             }
-            String header = exchange.getRequestHeaders().getFirst("Authorization");
-            if (header != null && header.startsWith("Bearer ")) {
-                String token = header.substring("Bearer ".length()).trim();
+            String token = sessionToken(exchange);
+            if (token != null) {
                 ChatRepository.Session session = repository.findSession(token);
                 if (session != null && session.username() != null && !session.username().isBlank()) {
                     if (webSocketServer == null || !webSocketServer.hasActiveUser(session.username())) {
@@ -338,6 +357,7 @@ public final class ChatServer implements AutoCloseable {
                 }
                 repository.deleteSession(token);
             }
+            clearSessionCookie(exchange);
             writeJson(exchange, 204, "");
         } catch (SQLException e) {
             writeJson(exchange, 500, "{\"error\":\"Database error\"}");
@@ -690,6 +710,7 @@ public final class ChatServer implements AutoCloseable {
                     return;
                 }
                 String token = repository.createSession("REGISTRAR", "");
+                setSessionCookie(exchange, token, 86400);
                 writeJson(exchange, 200, "{\"token\":\"" + token + "\"}");
                 return;
             }
@@ -751,6 +772,7 @@ public final class ChatServer implements AutoCloseable {
                     return;
                 }
                     String token = repository.createSession("ADMIN", "");
+                setSessionCookie(exchange, token, 86400);
                 writeJson(exchange, 200, "{\"token\":\"" + token + "\"}");
                 return;
             }
@@ -885,17 +907,48 @@ public final class ChatServer implements AutoCloseable {
     }
 
     private boolean isAdminAuthenticated(HttpExchange exchange) throws SQLException {
-        String header = exchange.getRequestHeaders().getFirst("Authorization");
-        if (header == null || !header.startsWith("Bearer ")) return false;
-        ChatRepository.Session session = repository.findSession(header.substring("Bearer ".length()).trim());
+        String token = sessionToken(exchange);
+        if (token == null) return false;
+        ChatRepository.Session session = repository.findSession(token);
         return session != null && "ADMIN".equals(session.role());
     }
 
     private boolean isRegistrarAuthenticated(HttpExchange exchange) throws SQLException {
-        String header = exchange.getRequestHeaders().getFirst("Authorization");
-        if (header == null || !header.startsWith("Bearer ")) return false;
-        ChatRepository.Session session = repository.findSession(header.substring("Bearer ".length()).trim());
+        String token = sessionToken(exchange);
+        if (token == null) return false;
+        ChatRepository.Session session = repository.findSession(token);
         return session != null && "REGISTRAR".equals(session.role());
+    }
+
+    private static String sessionToken(HttpExchange exchange) {
+        String header = exchange.getRequestHeaders().getFirst("Authorization");
+        if (header != null && header.startsWith("Bearer ")) {
+            String token = header.substring("Bearer ".length()).trim();
+            if (!token.isBlank()) return token;
+        }
+        String cookies = exchange.getRequestHeaders().getFirst("Cookie");
+        if (cookies == null) return null;
+        for (String cookie : cookies.split(";")) {
+            String[] pair = cookie.trim().split("=", 2);
+            if (pair.length == 2 && "tlsChatSession".equals(pair[0]) && !pair[1].isBlank()) {
+                return pair[1];
+            }
+        }
+        return null;
+    }
+
+    private static void setSessionCookie(HttpExchange exchange, String token, int maxAgeSeconds) {
+        String forwardedProto = exchange.getRequestHeaders().getFirst("X-Forwarded-Proto");
+        String secure = "https".equalsIgnoreCase(forwardedProto) || exchange instanceof HttpsExchange
+                ? "; Secure" : "";
+        exchange.getResponseHeaders().set("Set-Cookie",
+                "tlsChatSession=" + token + "; Max-Age=" + maxAgeSeconds
+                        + "; Path=/; HttpOnly; SameSite=Strict" + secure);
+    }
+
+    private static void clearSessionCookie(HttpExchange exchange) {
+        exchange.getResponseHeaders().add("Set-Cookie",
+                "tlsChatSession=; Max-Age=0; Path=/; HttpOnly; SameSite=Strict");
     }
 
     private void handleChats(HttpExchange exchange) throws IOException {
@@ -1287,7 +1340,7 @@ public final class ChatServer implements AutoCloseable {
     private static void writeJson(HttpExchange exchange, int status, String body) throws IOException {
         byte[] content = body.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
-        exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
+        applyConfiguredCors(exchange);
         securityHeaders(exchange);
         if (status == 204) {
             exchange.sendResponseHeaders(status, -1);
@@ -1297,6 +1350,18 @@ public final class ChatServer implements AutoCloseable {
         try (OutputStream output = exchange.getResponseBody()) {
             output.write(content);
         }
+    }
+
+    private static void applyConfiguredCors(HttpExchange exchange) {
+        String configuredOrigin = System.getenv("CORS_ORIGIN");
+        String requestOrigin = exchange.getRequestHeaders().getFirst("Origin");
+        if (configuredOrigin == null || configuredOrigin.isBlank()
+                || requestOrigin == null || !configuredOrigin.trim().equals(requestOrigin)) {
+            return;
+        }
+        exchange.getResponseHeaders().set("Access-Control-Allow-Origin", requestOrigin);
+        exchange.getResponseHeaders().set("Access-Control-Allow-Credentials", "true");
+        exchange.getResponseHeaders().set("Vary", "Origin");
     }
 
     private static void securityHeaders(HttpExchange exchange) {

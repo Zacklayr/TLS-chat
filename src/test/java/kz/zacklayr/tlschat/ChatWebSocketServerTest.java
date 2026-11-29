@@ -26,13 +26,12 @@ class ChatWebSocketServerTest {
             repository.decideRegistration(registration.id(), "APPROVED", "Realtime User", "Developer",
                     "Engine", "Almaty", "+77000000111", "", "realtime", "pass123");
             repository.assignChatsForUser("realtime");
-            String token = repository.createSession("USER", "realtime");
-
             int websocketPort;
             try (ServerSocket socket = new ServerSocket(0)) {
                 websocketPort = socket.getLocalPort();
             }
             WebSocketTicketStore ticketStore = new WebSocketTicketStore();
+            String realtimeTicket = ticketStore.issue("realtime");
             ChatWebSocketServer server = new ChatWebSocketServer(websocketPort, repository, ticketStore);
             server.start();
             try {
@@ -48,7 +47,7 @@ class ChatWebSocketServerTest {
                 AtomicReference<String> receivedMessage = new AtomicReference<>("");
                 AtomicReference<String> receivedNotification = new AtomicReference<>("");
                 WebSocketClient client = new WebSocketClient(
-                        URI.create("ws://127.0.0.1:" + server.getPort() + "/?token=" + token)) {
+                        URI.create("ws://127.0.0.1:" + server.getPort() + "/?ticket=" + realtimeTicket)) {
                     @Override
                     public void onOpen(ServerHandshake handshake) {
                         send("{\"type\":\"subscribe\",\"chatId\":\"ws-chat\"}");
@@ -115,9 +114,9 @@ class ChatWebSocketServerTest {
                         "", "Alert", "Realtime emergency", "emergency", "admin", null));
                 assertTrue(notificationReceived.await(5, TimeUnit.SECONDS));
                 assertTrue(receivedNotification.get().contains("\"type\":\"notification\""));
-                String realtimeTicket = ticketStore.issue("realtime");
+                String secondRealtimeTicket = ticketStore.issue("realtime");
                 WebSocketClient secondClient = new WebSocketClient(
-                        URI.create("ws://127.0.0.1:" + server.getPort() + "/?ticket=" + realtimeTicket)) {
+                        URI.create("ws://127.0.0.1:" + server.getPort() + "/?ticket=" + secondRealtimeTicket)) {
                     @Override
                     public void onOpen(ServerHandshake handshake) {
                     }
@@ -136,7 +135,7 @@ class ChatWebSocketServerTest {
                 };
                 assertTrue(secondClient.connectBlocking(5, TimeUnit.SECONDS));
                 assertTrue(presenceReceived.await(5, TimeUnit.SECONDS));
-                org.junit.jupiter.api.Assertions.assertNull(ticketStore.consume(realtimeTicket));
+                org.junit.jupiter.api.Assertions.assertNull(ticketStore.consume(secondRealtimeTicket));
                 assertTrue(server.hasActiveUser("realtime"));
                 client.closeBlocking();
                 Thread.sleep(200);
