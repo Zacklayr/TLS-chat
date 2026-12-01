@@ -17,6 +17,20 @@ class ChatRepositoryTest {
     private Path database;
 
     @Test
+    void assistantCanReplyInRestrictedChatButNeverAnonymous() throws Exception {
+        database = Files.createTempFile("tls-chat-test-", ".db");
+        try (ChatRepository repository = new ChatRepository("jdbc:sqlite:" + database)) {
+            repository.createChat("ai-restricted", "department", "Restricted", "#123456",
+                    "", "", "global_write");
+            assertThrows(IllegalArgumentException.class,
+                    () -> repository.addMessage("ai-restricted", "AI Assistant", "", "Denied"));
+            repository.addAssistantMessage("ai-restricted", "Answer");
+            assertThrows(IllegalArgumentException.class,
+                    () -> repository.addAssistantMessage("anonymous", "Denied"));
+        }
+    }
+
+    @Test
     void convertsHerokuDatabaseUrlToJdbcFormat() {
         assertEquals(
                 "jdbc:postgresql://db.example.com:5432/chat?user=chat_user&password=p%40ss%2Bword&sslmode=require",

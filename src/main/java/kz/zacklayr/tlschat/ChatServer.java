@@ -1003,24 +1003,25 @@ public final class ChatServer implements AutoCloseable {
     }
 
     private void answerWithGemini(String chatId, String prompt) {
+        if ("anonymous".equals(chatId)) return;
         try {
             ChatRepository.ChatDefinition chat = repository.findChatDefinition(chatId);
             if (chat == null) return;
             String answer = GeminiChatAssistant.answer(chatId, chat.name(), prompt);
-            broadcastMessage(chatId, repository.addMessage(chatId, "AI Assistant", "", answer));
+            broadcastMessage(chatId, repository.addAssistantMessage(chatId, answer));
         } catch (Exception e) {
             System.err.println("Gemini assistant error for chat " + chatId + ": " + e.getMessage());
             try {
-                broadcastMessage(chatId, repository.addMessage(chatId, "AI Assistant", "",
-                        "ИИ временно недоступен. Проверьте GEMINI_API_KEY и GEMINI_MODEL в настройках Heroku."));
-            } catch (SQLException ignored) {
-                // The original request has already been saved; do not fail the chat transport.
+                broadcastMessage(chatId, repository.addAssistantMessage(chatId,
+                        GeminiChatAssistant.failureMessage(e)));
+            } catch (SQLException | IllegalArgumentException failure) {
+                System.err.println("Could not save AI error: " + failure.getClass().getSimpleName());
             }
         }
     }
 
     private void triggerGemini(String chatId, String text) {
-        if (!GeminiChatAssistant.enabled() || text == null || !text.contains("!!!")) return;
+        if (!GeminiChatAssistant.shouldTrigger(chatId, text)) return;
         String prompt = text.replace("!!!", "").trim();
         if (!prompt.isBlank()) httpWorkers.submit(() -> answerWithGemini(chatId, prompt));
     }

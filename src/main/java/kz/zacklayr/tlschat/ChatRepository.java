@@ -1240,6 +1240,18 @@ public final class ChatRepository implements AutoCloseable {
 
     public synchronized Message addMessage(String chatId, String sender, String permissions, String text)
             throws SQLException {
+        return addMessage(chatId, sender, permissions, text, false);
+    }
+
+    synchronized Message addAssistantMessage(String chatId, String text) throws SQLException {
+        if ("anonymous".equals(chatId)) {
+            throw new IllegalArgumentException("AI is disabled in anonymous chat");
+        }
+        return addMessage(chatId, "AI Assistant", "", text, true);
+    }
+
+    private Message addMessage(String chatId, String sender, String permissions, String text,
+                               boolean trustedAssistant) throws SQLException {
         boolean anonymousChat = "anonymous".equals(chatId);
         boolean isSystemSender = "Марсель 🐾".equals(sender) || "AI Helpdesk Bot".equals(sender)
                 || "AI Assistant".equals(sender)
@@ -1254,7 +1266,7 @@ public final class ChatRepository implements AutoCloseable {
                 "SELECT write_permissions FROM chats WHERE id = ?")) {
             access.setString(1, chatId);
             try (ResultSet result = access.executeQuery()) {
-                if (result.next() && !canWrite(result.getString("write_permissions"), permissions)) {
+                if (result.next() && !trustedAssistant && !canWrite(result.getString("write_permissions"), permissions)) {
                     throw new IllegalArgumentException("У вас нет права писать в этот чат");
                 }
             }

@@ -23,6 +23,34 @@ final class GeminiChatAssistant {
         return API_KEY != null && !API_KEY.isBlank();
     }
 
+    static boolean shouldTrigger(String chatId, String text) {
+        return !"anonymous".equals(chatId) && text != null && text.contains("!!!");
+    }
+
+    static final class ApiException extends IOException {
+        final int status;
+        ApiException(int status) {
+            super("Gemini returned HTTP " + status);
+            this.status = status;
+        }
+    }
+
+    static String failureMessage(Exception error) {
+        if (error instanceof ApiException api) {
+            return switch (api.status) {
+                case 400 -> "Gemini: запрос отклонён (HTTP 400). Проверьте ключ API, настройки запроса и доступность сервиса для проекта.";
+                case 401, 403 -> "Gemini: доступ отклонён (HTTP " + api.status + "). Проверьте GEMINI_API_KEY и ограничения ключа в Google AI Studio.";
+                case 404 -> "Gemini: модель не найдена (HTTP 404). Проверьте GEMINI_MODEL в Heroku.";
+                case 429 -> "Gemini: превышен лимит запросов или квота (HTTP 429). Проверьте квоту проекта в Google AI Studio.";
+                default -> "Gemini временно недоступен (HTTP " + api.status + "). Повторите запрос позже.";
+            };
+        }
+        if (error instanceof IllegalStateException) {
+            return "ИИ не настроен: добавьте GEMINI_API_KEY в Config Vars приложения Heroku.";
+        }
+        return "Не удалось получить ответ Gemini: ошибка соединения, тайм-аут или пустой ответ. Повторите запрос позже.";
+    }
+
     static String answer(String chatId, String chatName, String question) throws IOException, InterruptedException {
         if (!enabled()) {
             throw new IllegalStateException("GEMINI_API_KEY is not configured");
@@ -35,21 +63,23 @@ final class GeminiChatAssistant {
                 + "\"}]},\"contents\":[{\"parts\":[{\"text\":\""
                 + jsonEscape(prompt) + "\"}]}],\"generationConfig\":{\"temperature\":0.3}}";
         String endpoint = "https://generativelanguage.googleapis.com/v1beta/models/"
-                + MODEL + ":generateContent?key=" + API_KEY;
+                + MODEL + ":generateContent";
         HttpRequest request = HttpRequest.newBuilder(URI.create(endpoint))
                 .timeout(Duration.ofSeconds(45))
                 .header("Content-Type", "application/json")
+                .header("x-goog-api-key", API_KEY.trim())
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
         HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() / 100 != 2) {
-            throw new IOException("Gemini returned HTTP " + response.statusCode());
+            throw new ApiException(response.statusCode());
         }
         String text = jsonString(response.body(), "text");
         if (text == null || text.isBlank()) {
             throw new IOException("Gemini returned an empty response");
         }
-        return text.trim();
+        text = text.trim();
+        return text.length() <= 4000 ? text : text.substring(0, 3900) + "\n[Ответ сокращён. Попросите продолжить.]";
     }
 
     private static String profile(String chatId, String chatName) {
