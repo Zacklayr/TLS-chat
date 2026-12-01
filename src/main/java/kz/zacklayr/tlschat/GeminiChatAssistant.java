@@ -30,7 +30,7 @@ final class GeminiChatAssistant {
         String instruction = profile(chatId, chatName);
         String prompt = "Ты встроенный ИИ корпоративного чата '" + chatName + "'.\n"
                 + instruction + "\n\nЗапрос сотрудника:\n" + question;
-        String body = "{\"system_instruction\":{\"parts\":[{\"text\":\""
+        String body = "{\"systemInstruction\":{\"parts\":[{\"text\":\""
                 + jsonEscape(instruction)
                 + "\"}]},\"contents\":[{\"parts\":[{\"text\":\""
                 + jsonEscape(prompt) + "\"}]}],\"generationConfig\":{\"temperature\":0.3}}";

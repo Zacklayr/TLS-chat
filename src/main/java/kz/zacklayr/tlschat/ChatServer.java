@@ -1010,6 +1010,12 @@ public final class ChatServer implements AutoCloseable {
             broadcastMessage(chatId, repository.addMessage(chatId, "AI Assistant", "", answer));
         } catch (Exception e) {
             System.err.println("Gemini assistant error for chat " + chatId + ": " + e.getMessage());
+            try {
+                broadcastMessage(chatId, repository.addMessage(chatId, "AI Assistant", "",
+                        "ИИ временно недоступен. Проверьте GEMINI_API_KEY и GEMINI_MODEL в настройках Heroku."));
+            } catch (SQLException ignored) {
+                // The original request has already been saved; do not fail the chat transport.
+            }
         }
     }
 
