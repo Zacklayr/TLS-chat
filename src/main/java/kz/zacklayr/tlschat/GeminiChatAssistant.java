@@ -24,7 +24,13 @@ final class GeminiChatAssistant {
     }
 
     static boolean shouldTrigger(String chatId, String text) {
-        return !"anonymous".equals(chatId) && text != null && text.contains("!!!");
+        return !"anonymous".equals(chatId) && text != null
+                && (isAutomaticSupport(chatId) || text.contains("!!!"));
+    }
+
+    static boolean isAutomaticSupport(String chatId) {
+        return "helpdesk".equals(chatId) || "executive-support".equals(chatId)
+                || "dept-support".equals(chatId);
     }
 
     static final class ApiException extends IOException {
@@ -52,12 +58,23 @@ final class GeminiChatAssistant {
     }
 
     static String answer(String chatId, String chatName, String question) throws IOException, InterruptedException {
+        return answer(chatId, chatName, question, "", "");
+    }
+
+    static String answer(String chatId, String chatName, String question,
+                         String conversation, String files) throws IOException, InterruptedException {
         if (!enabled()) {
             throw new IllegalStateException("GEMINI_API_KEY is not configured");
         }
         String instruction = profile(chatId, chatName);
         String prompt = "Ты встроенный ИИ корпоративного чата '" + chatName + "'.\n"
                 + instruction + "\n\nЗапрос сотрудника:\n" + question;
+        if (!conversation.isBlank()) {
+            prompt += "\n\nПоследние сообщения этого чата:\n" + conversation;
+        }
+        if (!files.isBlank()) {
+            prompt += "\n\nВложения этого чата:\n" + files;
+        }
         String body = "{\"systemInstruction\":{\"parts\":[{\"text\":\""
                 + jsonEscape(instruction)
                 + "\"}]},\"contents\":[{\"parts\":[{\"text\":\""

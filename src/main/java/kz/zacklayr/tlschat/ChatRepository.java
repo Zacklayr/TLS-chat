@@ -356,6 +356,7 @@ public final class ChatRepository implements AutoCloseable {
     }
 
     public synchronized List<ChatSummary> findChatsForUser(UserAccount user) throws SQLException {
+        if (user != null) assignChatsForUser(user.username());
         List<ChatSummary> chats = new ArrayList<>();
         try (PreparedStatement statement = conn().prepareStatement(
                 "SELECT c.*, (SELECT COUNT(*) FROM chat_members cm2 WHERE cm2.chat_id = c.id) AS member_count, " +
@@ -433,6 +434,8 @@ public final class ChatRepository implements AutoCloseable {
         insertDefaultChat("dept-hr", "group", "👥 Отдел кадров (HR)", "c-green", "", "HR", "", "");
         insertDefaultChat("dept-projects", "group", "📊 Управление проектами", "c-orange", "", "Управление проектами", "", "");
         insertDefaultChat("helpdesk", "support", "🆘 Служба техподдержки", "c-orange", "", "", "", "");
+        insertDefaultChat("executive-support", "support", "Техподдержка руководства", "c-red",
+                "", "Высшее руководство", "", "");
         insertDefaultChat("anonymous", "group", "🎭 Анонимный чат", "c-purple", "", "", "", "");
         insertDefaultChat("marsel-cat", "direct", "🐱 Кот Марсель", "c-orange", "", "", "", "");
         insertDefaultChat("region-almaty", "group", "🏙️ Филиал Алматы", "c-blue", "", "", "Алматы", "");
@@ -745,6 +748,107 @@ public final class ChatRepository implements AutoCloseable {
                         result.getLong("size"), Instant.parse(result.getString("created_at")));
             }
         }
+    }
+
+    synchronized List<Attachment> assistantAttachments(String chatId) throws SQLException {
+        List<Attachment> result = new ArrayList<>();
+        try (PreparedStatement statement = conn().prepareStatement(
+                "SELECT id, chat_id, uploader, original_name, stored_name, content_type, size, created_at "
+                        + "FROM attachments WHERE chat_id = ? ORDER BY created_at DESC LIMIT 20")) {
+            statement.setString(1, chatId);
+            try (ResultSet rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    result.add(new Attachment(rows.getString("id"), rows.getString("chat_id"),
+                            rows.getString("uploader"), rows.getString("original_name"),
+                            rows.getString("stored_name"), rows.getString("content_type"),
+                            rows.getLong("size"), Instant.parse(rows.getString("created_at"))));
+                }
+            }
+        }
+        return result;
+    }
+
+    synchronized List<Message> findMessagesForAssistant(String chatId, int limit) throws SQLException {
+        List<Message> result = new ArrayList<>();
+        try (PreparedStatement statement = conn().prepareStatement(
+                "SELECT m.id, m.sender, m.text, m.sent_at, "
+                        + "COALESCE(u.display_name, m.sender) AS display_name, "
+                        + "COALESCE(u.profession, '') AS profession FROM messages m "
+                        + "LEFT JOIN users u ON u.username = m.sender WHERE m.chat_id = ? "
+                        + "ORDER BY m.id DESC LIMIT ?")) {
+            statement.setString(1, chatId);
+            statement.setInt(2, Math.max(1, Math.min(limit, 100)));
+            try (ResultSet rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    result.add(new Message(rows.getLong("id"), rows.getString("sender"),
+                            rows.getString("display_name"), rows.getString("profession"),
+                            rows.getString("text"), Instant.parse(rows.getString("sent_at")), List.of()));
+                }
+            }
+        }
+        java.util.Collections.reverse(result);
+        return result;
+    }
+
+    synchronized String assistantDirectory() throws SQLException {
+        StringBuilder result = new StringBuilder();
+        try (PreparedStatement statement = conn().prepareStatement(
+                "SELECT username, display_name, profession, workplace, region, permissions, presence "
+                        + "FROM users WHERE status = 'APPROVED' ORDER BY display_name")) {
+            try (ResultSet rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    result.append(rows.getString("display_name")).append(" (@")
+                            .append(rows.getString("username")).append(") — ")
+                            .append(rows.getString("profession")).append(", ")
+                            .append(rows.getString("workplace")).append(", регион ")
+                            .append(rows.getString("region")).append(", права ")
+                            .append(rows.getString("permissions")).append(", статус ")
+                            .append(rows.getString("presence")).append('\n');
+                }
+            }
+        }
+        return result.toString();
+    }
+
+    public synchronized ChatDefinition createDirectChatBetween(UserAccount requester,
+                                                                 String firstUsername,
+                                                                 String secondUsername) throws SQLException {
+        if (requester == null || !(hasPermission(requester, "ceo")
+                || hasPermission(requester, "support_lead") || hasPermission(requester, "manage_chats"))) {
+            throw new IllegalArgumentException("Только руководство может создавать личные чаты");
+        }
+        UserAccount first = findApprovedUser(firstUsername);
+        UserAccount second = findApprovedUser(secondUsername);
+        if (first == null || second == null || first.username().equals(second.username())) {
+            throw new IllegalArgumentException("Нужны два разных одобренных пользователя");
+        }
+        String id = "dm-" + stableId(first.username() + "-" + second.username());
+        try (PreparedStatement statement = conn().prepareStatement(
+                "INSERT INTO chats(id, type, name, color, profession_rule, workplace_rule, region_rule, write_permissions) "
+                        + "VALUES (?, 'direct', ?, '#3a7bd5', '', '', '', '') "
+                        + (postgres ? "ON CONFLICT DO NOTHING" : ""))) {
+            statement.setString(1, id);
+            statement.setString(2, first.displayName() + " / " + second.displayName());
+            statement.executeUpdate();
+        }
+        insertMembership(id, first.username());
+        insertMembership(id, second.username());
+        return new ChatDefinition(id, "direct", first.displayName() + " / " + second.displayName(),
+                "#3a7bd5", "", "", "");
+    }
+
+    public synchronized ChatDefinition assistantCreateDirectChat(UserAccount requester, String text)
+            throws SQLException {
+        if (text == null || !(text.toLowerCase(Locale.ROOT).contains("создай")
+                || text.toLowerCase(Locale.ROOT).contains("создать"))
+                || !text.toLowerCase(Locale.ROOT).contains("чат")) return null;
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile(
+                "(?i)(?:создай|создать)\\s+(?:личный\\s+)?чат\\s+@?([A-Za-z0-9_.-]+)\\s+@?([A-Za-z0-9_.-]+)")
+                .matcher(text);
+        if (!matcher.find()) {
+            throw new IllegalArgumentException("Формат: создай личный чат @username1 @username2");
+        }
+        return createDirectChatBetween(requester, matcher.group(1), matcher.group(2));
     }
 
     public synchronized Call createCall(String chatId, String caller, String callee, String mediaType)

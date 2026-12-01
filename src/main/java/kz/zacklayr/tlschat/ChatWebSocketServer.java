@@ -109,6 +109,14 @@ public final class ChatWebSocketServer extends WebSocketServer implements AutoCl
                 ChatRepository.UserAccount account = repository.findApprovedUser(username);
                 Message message = repository.addMessage(chatId, username, account.permissions(), text);
                 broadcast(chatId, message);
+                if (GeminiChatAssistant.isAutomaticSupport(chatId)) {
+                    ChatRepository.ChatDefinition created = repository.assistantCreateDirectChat(account, text);
+                    if (created != null) {
+                        broadcast(chatId, repository.addAssistantMessage(chatId,
+                                "Личный чат создан: " + created.name()));
+                        return;
+                    }
+                }
                 if ("helpdesk".equals(chatId) && !account.permissions().contains("support_agent")) {
                     HelpdeskBot.Reply reply = HelpdeskBot.answer(account.displayName(), text);
                     broadcast(chatId, repository.addMessage(chatId, "AI Helpdesk Bot", "",
@@ -117,7 +125,7 @@ public final class ChatWebSocketServer extends WebSocketServer implements AutoCl
                     broadcast(chatId, repository.addMessage(chatId, MarselBot.NAME, "",
                             MarselBot.reply(java.nio.file.Path.of("photos", "marsel"))));
                 }
-                if (text.contains("!!!")) assistantTrigger.accept(chatId, text);
+                if (GeminiChatAssistant.shouldTrigger(chatId, text)) assistantTrigger.accept(chatId, text);
                 return;
             }
             if ("presence".equals(type)) {

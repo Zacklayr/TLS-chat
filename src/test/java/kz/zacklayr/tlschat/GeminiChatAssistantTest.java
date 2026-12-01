@@ -6,11 +6,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class GeminiChatAssistantTest {
     @Test
     void triggersInEveryChatExceptAnonymous() {
-        for (String id : new String[]{"general", "almaty", "helpdesk", "custom", "dm-example"}) {
+        for (String id : new String[]{"general", "almaty", "custom", "dm-example"}) {
             assertTrue(GeminiChatAssistant.shouldTrigger(id, "!!! привет"));
             assertTrue(GeminiChatAssistant.shouldTrigger(id, "!!!привет"));
             assertFalse(GeminiChatAssistant.shouldTrigger(id, "привет"));
         }
+        assertTrue(GeminiChatAssistant.shouldTrigger("helpdesk", "привет"));
+        assertTrue(GeminiChatAssistant.shouldTrigger("executive-support", "нужна помощь"));
         assertFalse(GeminiChatAssistant.shouldTrigger("anonymous", "!!! привет"));
         assertFalse(GeminiChatAssistant.shouldTrigger("general", null));
     }

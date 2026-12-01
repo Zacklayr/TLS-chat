@@ -980,6 +980,14 @@ public final class ChatServer implements AutoCloseable {
                 Message message = repository.addMessage(chatId, account.username(), account.permissions(), text);
                 writeJson(exchange, 201, messageJson(message));
                 broadcastMessage(chatId, message);
+                if (GeminiChatAssistant.isAutomaticSupport(chatId)) {
+                    ChatRepository.ChatDefinition created = repository.assistantCreateDirectChat(account, text);
+                    if (created != null) {
+                        broadcastMessage(chatId, repository.addAssistantMessage(chatId,
+                                "Личный чат создан: " + created.name()));
+                        return;
+                    }
+                }
                 if ("marsel-cat".equals(chatId)) {
                     String meow = MarselBot.reply(Path.of("photos", "marsel"));
                     broadcastMessage("marsel-cat", repository.addMessage("marsel-cat", "Марсель 🐾", "", meow));
@@ -1007,7 +1015,33 @@ public final class ChatServer implements AutoCloseable {
         try {
             ChatRepository.ChatDefinition chat = repository.findChatDefinition(chatId);
             if (chat == null) return;
-            String answer = GeminiChatAssistant.answer(chatId, chat.name(), prompt);
+            StringBuilder conversation = new StringBuilder();
+            for (Message message : repository.findMessagesForAssistant(chatId, 40)) {
+                conversation.append(message.senderName()).append(": ")
+                        .append(message.text()).append('\n');
+            }
+            StringBuilder files = new StringBuilder();
+            for (ChatRepository.Attachment file : repository.assistantAttachments(chatId)) {
+                files.append("- ").append(file.originalName()).append(" (")
+                        .append(file.contentType()).append(", ").append(file.size()).append(" bytes)");
+                if (file.contentType().startsWith("text/") || file.contentType().contains("json")
+                        || file.contentType().contains("xml") || file.contentType().contains("javascript")) {
+                    try {
+                        byte[] data = attachmentStorage.get(file.storedName());
+                        files.append("\nСодержимое:\n")
+                                .append(new String(data, 0, Math.min(data.length, 12000), StandardCharsets.UTF_8));
+                    } catch (IOException ignored) {
+                        files.append(" (содержимое временно недоступно)");
+                    }
+                }
+                files.append('\n');
+            }
+            if ("executive-support".equals(chatId)) {
+                files.append("\nСводка одобренных сотрудников (без паролей и токенов):\n")
+                        .append(repository.assistantDirectory());
+            }
+            String answer = GeminiChatAssistant.answer(chatId, chat.name(), prompt,
+                    conversation.toString(), files.toString());
             broadcastMessage(chatId, repository.addAssistantMessage(chatId, answer));
         } catch (Exception e) {
             System.err.println("Gemini assistant error for chat " + chatId + ": " + e.getMessage());
@@ -1022,7 +1056,8 @@ public final class ChatServer implements AutoCloseable {
 
     private void triggerGemini(String chatId, String text) {
         if (!GeminiChatAssistant.shouldTrigger(chatId, text)) return;
-        String prompt = text.replace("!!!", "").trim();
+        String prompt = GeminiChatAssistant.isAutomaticSupport(chatId)
+                ? text.trim() : text.replace("!!!", "").trim();
         if (!prompt.isBlank()) httpWorkers.submit(() -> answerWithGemini(chatId, prompt));
     }
 
