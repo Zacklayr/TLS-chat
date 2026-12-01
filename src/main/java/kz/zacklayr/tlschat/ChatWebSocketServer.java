@@ -22,7 +22,7 @@ public final class ChatWebSocketServer extends WebSocketServer implements AutoCl
     private final Map<WebSocket, Set<String>> subscriptions = new ConcurrentHashMap<>();
 
     public ChatWebSocketServer(int port, ChatRepository repository) {
-        this(port, repository, new WebSocketTicketStore(), (chatId, text) -> { });
+        this(new InetSocketAddress(port), repository, new WebSocketTicketStore(), (chatId, text) -> { });
     }
 
     public ChatWebSocketServer(int port, ChatRepository repository, WebSocketTicketStore ticketStore) {
