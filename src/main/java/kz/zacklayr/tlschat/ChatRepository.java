@@ -356,17 +356,18 @@ public final class ChatRepository implements AutoCloseable {
     }
 
     public synchronized List<ChatSummary> findChatsForUser(UserAccount user) throws SQLException {
-        if (user != null) assignChatsForUser(user.username());
+        boolean ceo = hasPermission(user, "ceo");
+        if (user != null && !ceo) assignChatsForUser(user.username());
         List<ChatSummary> chats = new ArrayList<>();
-        try (PreparedStatement statement = conn().prepareStatement(
-                "SELECT c.*, (SELECT COUNT(*) FROM chat_members cm2 WHERE cm2.chat_id = c.id) AS member_count, " +
+        String sql = "SELECT c.*, (SELECT COUNT(*) FROM chat_members cm2 WHERE cm2.chat_id = c.id) AS member_count, " +
                         "(SELECT COUNT(*) FROM chat_members cm_online JOIN users u ON u.username = cm_online.username " +
                         "WHERE cm_online.chat_id = c.id AND u.status = 'APPROVED' AND u.presence = 'online') AS online_count, " +
                         "(SELECT COUNT(*) FROM messages m WHERE m.chat_id = c.id) AS message_count " +
-                        "FROM chats c JOIN chat_members cm ON cm.chat_id = c.id AND cm.username = ? " +
-                        "WHERE c.id <> 'dept-support' " +
-                        "ORDER BY c.type, c.name")) {
-            statement.setString(1, user.username());
+                        "FROM chats c " + (ceo ? "" : "JOIN chat_members cm ON cm.chat_id = c.id AND cm.username = ? ") +
+                        (ceo ? "" : "WHERE c.id <> 'dept-support' ") +
+                        "ORDER BY c.type, c.name";
+        try (PreparedStatement statement = conn().prepareStatement(sql)) {
+            if (!ceo) statement.setString(1, user.username());
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
                     boolean writable = canWrite(result.getString("write_permissions"), user.permissions());
@@ -657,7 +658,9 @@ public final class ChatRepository implements AutoCloseable {
     }
 
     private boolean isMember(String chatId, String username) throws SQLException {
-        if (findApprovedUser(username) == null) return false;
+        UserAccount account = findApprovedUser(username);
+        if (account == null) return false;
+        if (hasPermission(account, "ceo")) return chatExists(chatId);
         try (PreparedStatement statement = conn().prepareStatement(
                 "SELECT 1 FROM chat_members WHERE chat_id = ? AND username = ?")) {
             statement.setString(1, chatId);
@@ -1474,7 +1477,26 @@ public final class ChatRepository implements AutoCloseable {
         Set<String> legacy = Set.of("Программист", "Разработчик", "Тестировщик", "Гендиректор",
                 "Зам. гендиректора", "Director", "Developer", "QA", "HR",
                 "Специалист поддержки", "Инженер движка");
-        return allowed == null || allowed.contains(profession.trim()) || legacy.contains(profession.trim());
+        String normalized = profession.trim();
+        boolean controlledCareerRole = normalized.startsWith("Стажёр")
+                || normalized.startsWith("Помощник")
+                || normalized.startsWith("Ассистент")
+                || normalized.startsWith("Специалист")
+                || normalized.startsWith("Старший")
+                || normalized.startsWith("Ведущий")
+                || normalized.startsWith("Главный")
+                || normalized.startsWith("Руководитель")
+                || normalized.startsWith("Геймдизайнер")
+                || normalized.startsWith("Художник")
+                || normalized.startsWith("Сценарист")
+                || normalized.startsWith("Редактор")
+                || normalized.startsWith("Звукорежиссёр")
+                || normalized.startsWith("Переводчик")
+                || normalized.startsWith("Тестировщик")
+                || normalized.startsWith("Менеджер проекта")
+                || normalized.startsWith("Арт-директор")
+                || normalized.startsWith("HR-");
+        return allowed == null || allowed.contains(normalized) || legacy.contains(normalized) || controlledCareerRole;
     }
 
     public synchronized List<Registration> pendingRegistrations() throws SQLException {

@@ -27,6 +27,8 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -46,8 +48,12 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Minimal native Android client using the shared TLS-Chat REST API. */
 public final class MainActivity extends Activity {
@@ -70,6 +76,7 @@ public final class MainActivity extends Activity {
     private EditText composer;
     private ListView chatList;
     private TextView messages;
+    private WebView messageView;
     private ChatItem selectedChat;
     private String activeCallId;
     private String incomingCallId;
@@ -114,8 +121,21 @@ public final class MainActivity extends Activity {
         LinearLayout form = column();
         heading(form, "Регистрация", "Заполните данные для одобрения вашей заявки");
         EditText fullName = input("Full name", false);
-        EditText profession = input("Profession", false);
-        EditText workplace = input("Workplace", false);
+        android.widget.Spinner workplace = new android.widget.Spinner(this);
+        android.widget.Spinner profession = new android.widget.Spinner(this);
+        String[] workplaces = {"Выберите направление", "Высшее руководство", "Разработка движка",
+                "Разработка интеграций и портирования", "Геймдизайн", "Арт и анимация",
+                "Нарратив и сценарий", "Звук", "Локализация и адаптация", "Техподдержка",
+                "Кибербезопасность", "Оборудование и закупки", "HR", "QA", "Управление проектами"};
+        ArrayAdapter<String> workplaceAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, workplaces);
+        workplace.setAdapter(workplaceAdapter);
+        updateProfessionChoices(profession, workplaces[0]);
+        workplace.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                updateProfessionChoices(profession, workplaces[position]);
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { updateProfessionChoices(profession, workplaces[0]); }
+        });
         EditText region = input("Region", false);
         EditText phone = input("Phone", false);
         Button submit = new Button(this);
@@ -141,8 +161,8 @@ public final class MainActivity extends Activity {
             }
             server = registrationServer;
             String body = "{\"fullName\":\"" + escape(fullName.getText().toString())
-                    + "\",\"profession\":\"" + escape(profession.getText().toString())
-                    + "\",\"workplace\":\"" + escape(workplace.getText().toString())
+                    + "\",\"profession\":\"" + escape(String.valueOf(profession.getSelectedItem()))
+                    + "\",\"workplace\":\"" + escape(String.valueOf(workplace.getSelectedItem()))
                     + "\",\"region\":\"" + escape(region.getText().toString())
                     + "\",\"phone\":\"" + escape(phone.getText().toString()) + "\"}";
             request("POST", "/api/registration", body,
@@ -186,6 +206,15 @@ public final class MainActivity extends Activity {
         chatList = new ListView(this);
         messages = new TextView(this);
         messages.setPadding(12, 12, 12, 12);
+        messageView = new WebView(this);
+        messageView.setBackgroundColor(android.graphics.Color.rgb(5, 8, 14));
+        messageView.getSettings().setJavaScriptEnabled(false);
+        messageView.getSettings().setMediaPlaybackRequiresUserGesture(true);
+        messageView.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return loadAuthorizedMedia(request.getUrl().toString());
+            }
+        });
         heading(root, "Сообщения", "Выберите чат • действия доступны в меню");
         composer = input("Сообщение…", false);
         composer.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -207,7 +236,7 @@ public final class MainActivity extends Activity {
         root.addView(chatList, new LinearLayout.LayoutParams(-1, 0, 1));
         ScrollView conversation = new ScrollView(this);
         conversation.setFillViewport(true);
-        conversation.addView(messages);
+        conversation.addView(messageView);
         root.addView(conversation, new LinearLayout.LayoutParams(-1, 0, 2));
         root.addView(composerRow);
         Button actions = new Button(this);
@@ -363,6 +392,80 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private void updateProfessionChoices(android.widget.Spinner profession, String workplace) {
+        Map<String, String[]> roles = new LinkedHashMap<>();
+        roles.put("Высшее руководство", new String[]{"Помощник руководителя", "Руководитель направления", "Заместитель директора", "Генеральный директор"});
+        roles.put("Разработка движка", new String[]{"Стажёр-инженер", "Инженер-программист", "Ведущий инженер", "Главный инженер", "Руководитель отдела"});
+        roles.put("Разработка интеграций и портирования", new String[]{"Стажёр специалиста по интеграциям", "Специалист по интеграциям", "Ведущий специалист", "Руководитель направления"});
+        roles.put("Геймдизайн", new String[]{"Стажёр геймдизайнера", "Помощник геймдизайнера", "Геймдизайнер", "Ведущий геймдизайнер", "Руководитель отдела геймдизайна"});
+        roles.put("Арт и анимация", new String[]{"Стажёр художника", "Ассистент художника", "Художник", "Ведущий художник", "Арт-директор"});
+        roles.put("Нарратив и сценарий", new String[]{"Стажёр сценариста", "Ассистент сценариста", "Сценарист", "Редактор сценария", "Ведущий сценарист", "Руководитель нарративной группы"});
+        roles.put("Звук", new String[]{"Стажёр звукорежиссёра", "Ассистент звукорежиссёра", "Звукорежиссёр", "Ведущий звукорежиссёр", "Руководитель звукового отдела"});
+        roles.put("Локализация и адаптация", new String[]{"Стажёр переводчика", "Ассистент переводчика", "Переводчик", "Редактор локализации", "Ведущий редактор", "Руководитель локализации"});
+        roles.put("Техподдержка", new String[]{"Стажёр специалиста поддержки", "Специалист поддержки", "Старший специалист поддержки", "Руководитель группы поддержки", "Руководитель отдела поддержки"});
+        roles.put("Кибербезопасность", new String[]{"Стажёр специалиста по безопасности", "Специалист по безопасности", "Старший специалист по безопасности", "Руководитель отдела безопасности"});
+        roles.put("Оборудование и закупки", new String[]{"Стажёр специалиста по закупкам", "Специалист по закупкам", "Старший специалист по закупкам", "Руководитель отдела закупок"});
+        roles.put("HR", new String[]{"Стажёр HR", "HR-специалист", "Старший HR-специалист", "Руководитель отдела кадров", "HR-директор"});
+        roles.put("QA", new String[]{"Стажёр тестировщика", "Тестировщик", "Старший тестировщик", "Ведущий тестировщик", "Руководитель отдела качества"});
+        roles.put("Управление проектами", new String[]{"Стажёр менеджера проектов", "Ассистент менеджера проектов", "Менеджер проекта", "Старший менеджер проектов", "Руководитель проектов"});
+        String[] values = roles.get(workplace);
+        if (values == null) values = new String[]{"Сначала выберите направление"};
+        profession.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, values));
+    }
+
+    private String renderMessagesHtml(JSONArray array) {
+        StringBuilder page = new StringBuilder("<html><meta name='viewport' content='width=device-width'><style>body{background:#05080e;color:#d6deeb;font-family:Tahoma,Verdana,sans-serif;font-size:14px;padding:10px} .msg{background:#17243a;border:1px solid #385477;padding:8px;margin:5px 0;word-wrap:break-word} .name{color:#58c7ff;font-weight:bold} img,video{display:block;max-width:100%;max-height:280px;margin-top:6px;background:#000;border:1px solid #000} video{width:360px} a{color:#55f39b}</style><body>");
+        Pattern filePattern = Pattern.compile("\\[file:(.+?)\\|(.+?)\\]");
+        Pattern photoPattern = Pattern.compile("\\[photo:(.+?)\\]");
+        for (int i = 0; i < array.length(); i++) {
+            try {
+                JSONObject message = array.getJSONObject(i);
+                if (message.optBoolean("day")) { page.append("<p style='text-align:center;color:#7d8aa6'>").append(html(message.optString("day"))).append("</p>"); continue; }
+                if (message.optBoolean("sys")) { page.append("<p style='text-align:center;color:#7d8aa6'>").append(html(message.optString("sys"))).append("</p>"); continue; }
+                String body = html(message.optString("text"));
+                Matcher photo = photoPattern.matcher(body);
+                body = photo.replaceAll("<img src=\\\"$1\\\" alt=\\\"Фото\\\">");
+                Matcher file = filePattern.matcher(body);
+                StringBuffer rendered = new StringBuffer();
+                while (file.find()) {
+                    String url = file.group(1), name = file.group(2);
+                    String safeName = html(name);
+                    String tag = name.matches("(?i).+\\.(mp4|webm|ogg|mov|m4v)$")
+                            ? "<video controls preload='metadata' playsinline src='" + url + "'></video>"
+                            : name.matches("(?i).+\\.(avif|gif|jpe?g|png|webp)$")
+                            ? "<img src='" + url + "' alt='" + safeName + "'>"
+                            : "<a href='" + url + "'>📎 " + safeName + "</a>";
+                    file.appendReplacement(rendered, Matcher.quoteReplacement(tag));
+                }
+                file.appendTail(rendered);
+                body = rendered.toString().replace("\n", "<br>");
+                page.append("<div class='msg'><span class='name'>").append(html(message.optString("name", message.optString("from"))))
+                        .append(":</span> ").append(body).append("</div>");
+            } catch (Exception ignored) { }
+        }
+        return page.append("</body></html>").toString();
+    }
+
+    private WebResourceResponse loadAuthorizedMedia(String value) {
+        if (server == null || token == null || value == null || !value.startsWith(server) || !value.contains("/api/files/")) return null;
+        try {
+            HttpURLConnection connection = (HttpURLConnection) new URL(value).openConnection();
+            connection.setRequestProperty("Authorization", "Bearer " + token);
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(15000);
+            int code = connection.getResponseCode();
+            if (code < 200 || code >= 300) return null;
+            String type = connection.getContentType();
+            if (type == null || type.isEmpty()) type = "application/octet-stream";
+            return new WebResourceResponse(type.split(";", 2)[0], null, connection.getInputStream());
+        } catch (Exception ignored) { return null; }
+    }
+
+    private static String html(String value) {
+        return value == null ? "" : value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("\"", "&quot;").replace("'", "&#39;");
+    }
+
     private void scheduleNotificationPoll() {
         final int generation = sessionGeneration;
         main.postDelayed(() -> {
@@ -415,7 +518,7 @@ public final class MainActivity extends Activity {
                     text.append(message.optString("name", message.optString("from")))
                             .append(": ").append(message.optString("text")).append('\n');
                 }
-                messages.setText(text.toString());
+                messageView.loadDataWithBaseURL(server + "/", renderMessagesHtml(array), "text/html", "UTF-8", null);
                 sendRealtimeRead(selectedChat.id);
             } catch (Exception e) {
                 setStatus(e.getMessage());

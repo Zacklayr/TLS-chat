@@ -76,8 +76,10 @@
   }
   .menubar button { border: 0; padding: 0; background: transparent; color: inherit; cursor: pointer; }
   .menubar button:hover { color: var(--accent); }
-  body.compact-view .chat-item { padding-top: 4px; padding-bottom: 4px; }
-  body.compact-view .avatar { width: 32px; height: 32px; font-size: 12px; }
+  body.compact-view .chat-item { padding-top: 4px !important; padding-bottom: 4px !important; }
+  body.compact-view .avatar { width: 32px !important; height: 32px !important; font-size: 12px !important; }
+  body.compact-view .feed { padding-top: 6px; padding-bottom: 6px; gap: 2px; }
+  #viewMenu[aria-pressed="true"] { color: var(--accent); text-decoration: underline; }
 
   /* ---------- кнопки и поля ---------- */
   .btn {
@@ -252,6 +254,8 @@
     max-width: 250px; max-height: 200px; border-radius: 3px; border: 1px solid #000;
     margin-top: 5px; display: block; box-shadow: 0 4px 10px rgba(0,0,0,0.5); cursor: pointer;
   }
+  .chat-media { max-width: min(360px, 100%); max-height: 260px; display: block; margin-top: 5px; border: 1px solid #000; background: #000; object-fit: contain; }
+  .chat-video { width: min(360px, 100%); cursor: default; }
   .modal-overlay {
     position: fixed; inset: 0; background: rgba(0,0,0,0.7);
     display: flex; align-items: center; justify-content: center; z-index: 1000;
@@ -272,6 +276,9 @@
   .call-window video { width: 100%; max-height: 52vh; background: #000; object-fit: contain; }
   .call-window #localVideo { max-height: 22vh; margin-top: 6px; }
   .seen-user-item { padding: 5px 6px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+  .media-window { width: min(680px, 94vw); }
+  .media-stage { display: grid; place-items: center; padding: 8px; background: #020407; }
+  .media-stage img, .media-stage video { max-width: 100%; max-height: 68vh; object-fit: contain; }
 
   /* Responsive layout: shrink flex children and keep each scroll region reachable. */
   html { height:100%; }
@@ -414,7 +421,7 @@
     <div class="btns" aria-hidden="true"><span>_</span><span>□</span><span>×</span></div>
   </div>
   <div class="menubar">
-    <button type="button" id="viewMenu">Вид</button>
+    <button type="button" id="viewMenu" aria-pressed="false" title="Переключить плотность интерфейса">Вид</button>
     <button type="button" id="settingsMenu">Настройки</button>
     <button type="button" id="helpMenu">Справка</button>
   </div>
@@ -575,6 +582,13 @@
       <p><b>Вложения:</b> используйте кнопку скрепки. Для звонка откройте личный чат.</p>
       <p id="helpStatus" style="color:var(--muted)"></p>
     </div>
+  </div>
+</div>
+
+<div id="mediaModal" class="modal-overlay" style="display:none" onclick="if(event.target===this)closeMediaViewer()">
+  <div class="modal-window media-window">
+    <div class="modal-title"><span id="mediaModalTitle">Просмотр файла</span><button type="button" class="modal-close" aria-label="Закрыть" id="closeMedia">×</button></div>
+    <div class="modal-body media-stage" id="mediaStage"></div>
   </div>
 </div>
 
@@ -832,13 +846,18 @@
       let text = esc(m.text).replace(/@(\w+)/g, '<span class="mention">@$1</span>');
       text = text.replace(/\[photo:(.+?)\]/g, (_, rawUrl) => {
         const url = safeMediaUrl(rawUrl);
-        return url ? `<a href="${url}" target="_blank" rel="noopener noreferrer"><img class="chat-photo" src="${url}" alt="Фото Марселя" title="Нажмите, чтобы открыть фото"></a>`
+        return url ? `<button type="button" class="media-open" data-media-url="${url}" data-media-name="Фото"><img class="chat-photo chat-media" src="${url}" alt="Фото" title="Нажмите, чтобы увеличить фото"></button>`
           : '<span class="muted">Фото заблокировано</span>';
       });
       text = text.replace(/\[file:(.+?)\|(.+?)\]/g, (_, rawUrl, name) => {
         const url = safeMediaUrl(rawUrl);
-        return url ? `<a href="${url}" target="_blank" rel="noopener noreferrer">📎 ${name}</a>`
-          : '<span class="muted">Вложение заблокировано</span>';
+        const cleanName = String(name).replace(/&amp;/g, "&");
+        const isImage = /\.(avif|gif|jpe?g|png|webp)$/i.test(cleanName);
+        const isVideo = /\.(mp4|webm|ogg|mov|m4v)$/i.test(cleanName);
+        if (!url) return '<span class="muted">Вложение заблокировано</span>';
+        if (isImage) return `<button type="button" class="media-open" data-media-url="${url}" data-media-name="${esc(cleanName)}"><img class="chat-photo chat-media" src="${url}" alt="${esc(cleanName)}" loading="lazy" title="Нажмите, чтобы увеличить фото"></button>`;
+        if (isVideo) return `<video class="chat-media chat-video" controls preload="metadata" playsinline aria-label="${esc(cleanName)}"><source src="${url}"></video><a href="${url}" target="_blank" rel="noopener noreferrer">${esc(cleanName)}</a>`;
+        return `<a href="${url}" target="_blank" rel="noopener noreferrer">📎 ${esc(cleanName)}</a>`;
       });
 
       const senderHeader = !isOut
@@ -877,6 +896,28 @@
     $("feed").scrollTop = $("feed").scrollHeight;
 
   }
+
+  function openMediaViewer(url, name) {
+    const safeUrl = safeMediaUrl(url);
+    if (!safeUrl) return;
+    const cleanName = String(name || "Просмотр файла").replace(/&amp;/g, "&");
+    $("mediaModalTitle").textContent = cleanName;
+    const stage = $("mediaStage");
+    stage.innerHTML = /\.(mp4|webm|ogg|mov|m4v)(?:[?#].*)?$/i.test(cleanName)
+      ? `<video controls autoplay playsinline src="${safeUrl}" aria-label="${esc(cleanName)}"></video>`
+      : `<img src="${safeUrl}" alt="${esc(cleanName)}">`;
+    $("mediaModal").style.display = "flex";
+    $("closeMedia").focus();
+  }
+  function closeMediaViewer() {
+    $("mediaStage").innerHTML = "";
+    $("mediaModal").style.display = "none";
+  }
+  $("feed").addEventListener("click", event => {
+    const trigger = event.target.closest(".media-open");
+    if (trigger) openMediaViewer(trigger.dataset.mediaUrl, trigger.dataset.mediaName);
+  });
+  $("closeMedia").addEventListener("click", closeMediaViewer);
 
   async function openChat(id) {
     current = id;
@@ -1091,11 +1132,18 @@
     filter = b.dataset.f;
     renderChats();
   }));
+  function applyViewMode(compact) {
+    document.body.classList.toggle("compact-view", compact);
+    $("viewMenu").setAttribute("aria-pressed", String(compact));
+    $("viewMenu").textContent = compact ? "Вид: компактный" : "Вид: обычный";
+    localStorage.setItem("tlsChatView", compact ? "compact" : "normal");
+  }
+  applyViewMode(localStorage.getItem("tlsChatView") === "compact");
   $("viewMenu").addEventListener("click", () => {
-    document.body.classList.toggle("compact-view");
-    $("helpStatus").textContent = document.body.classList.contains("compact-view")
-      ? "Компактный вид включён."
-      : "Обычный вид включён.";
+    const compact = !document.body.classList.contains("compact-view");
+    applyViewMode(compact);
+    $("typing").textContent = compact ? "Компактный вид включён." : "Обычный вид включён.";
+    window.setTimeout(() => { if ($("typing").textContent.includes("вид включён")) $("typing").textContent = ""; }, 2200);
   });
   $("settingsMenu").addEventListener("click", () => {
     if (currentUser) {
@@ -1210,20 +1258,20 @@
   });
   $("back").addEventListener("click", () => { $("app").classList.remove("chat-open"); document.querySelector(".chat-item.active")?.focus(); });
   const professionOptions = {
-    "Высшее руководство": ["Стажёр руководителя", "Помощник руководителя", "Менеджер", "Директор", "Заместитель директора", "CEO"],
-    "Разработка движка": ["Стажёр", "Помощник инженера", "Junior Engine Developer", "Middle Engine Developer", "Senior Engine Developer", "Engine Lead"],
-    "Разработка интеграций и портирования": ["Стажёр", "Помощник интегратора", "Junior Integration Developer", "Middle Integration Developer", "Senior Integration Developer", "Integration Lead"],
-    "Геймдизайн": ["Стажёр", "Помощник геймдизайнера", "Junior Game Designer", "Middle Game Designer", "Senior Game Designer", "Game Design Lead"],
-    "Арт и анимация": ["Стажёр", "Помощник художника", "Junior Artist", "Middle Artist", "Senior Artist", "Art Director"],
-    "Нарратив и сценарий": ["Стажёр", "Помощник сценариста", "Junior Narrative Designer", "Middle Narrative Designer", "Senior Narrative Designer", "Narrative Lead"],
-    "Звук": ["Стажёр", "Помощник звукорежиссёра", "Junior Sound Designer", "Middle Sound Designer", "Senior Sound Designer", "Audio Lead"],
-    "Локализация и адаптация": ["Стажёр", "Помощник локализатора", "Junior Localization Specialist", "Middle Localization Specialist", "Senior Localization Specialist", "Localization Lead"],
-    "Техподдержка": ["Стажёр", "Помощник специалиста", "Junior Support Specialist", "Middle Support Specialist", "Senior Support Specialist", "Support Lead"],
-    "Кибербезопасность": ["Стажёр", "Помощник аналитика", "Junior Security Analyst", "Middle Security Analyst", "Senior Security Analyst", "Security Lead"],
-    "Оборудование и закупки": ["Стажёр", "Помощник специалиста", "Junior Procurement Specialist", "Middle Procurement Specialist", "Senior Procurement Specialist", "Procurement Lead"],
-    "HR": ["Стажёр", "Помощник HR", "Junior HR Specialist", "Middle HR Specialist", "Senior HR Specialist", "HR Lead"],
-    "QA": ["Стажёр", "Помощник тестировщика", "Junior QA", "Middle QA", "Senior QA", "QA Lead"],
-    "Управление проектами": ["Стажёр", "Помощник менеджера", "Junior Project Manager", "Middle Project Manager", "Senior Project Manager", "Project Director"]
+    "Высшее руководство": ["Помощник руководителя", "Руководитель направления", "Заместитель директора", "Генеральный директор"],
+    "Разработка движка": ["Стажёр-инженер", "Инженер-программист", "Ведущий инженер", "Главный инженер", "Руководитель отдела"],
+    "Разработка интеграций и портирования": ["Стажёр специалиста по интеграциям", "Специалист по интеграциям", "Ведущий специалист", "Руководитель направления"],
+    "Геймдизайн": ["Стажёр геймдизайнера", "Помощник геймдизайнера", "Геймдизайнер", "Ведущий геймдизайнер", "Руководитель отдела геймдизайна"],
+    "Арт и анимация": ["Стажёр художника", "Ассистент художника", "Художник", "Ведущий художник", "Арт-директор"],
+    "Нарратив и сценарий": ["Стажёр сценариста", "Ассистент сценариста", "Сценарист", "Редактор сценария", "Ведущий сценарист", "Руководитель нарративной группы"],
+    "Звук": ["Стажёр звукорежиссёра", "Ассистент звукорежиссёра", "Звукорежиссёр", "Ведущий звукорежиссёр", "Руководитель звукового отдела"],
+    "Локализация и адаптация": ["Стажёр переводчика", "Ассистент переводчика", "Переводчик", "Редактор локализации", "Ведущий редактор", "Руководитель локализации"],
+    "Техподдержка": ["Стажёр специалиста поддержки", "Специалист поддержки", "Старший специалист поддержки", "Руководитель группы поддержки", "Руководитель отдела поддержки"],
+    "Кибербезопасность": ["Стажёр специалиста по безопасности", "Специалист по безопасности", "Старший специалист по безопасности", "Руководитель отдела безопасности"],
+    "Оборудование и закупки": ["Стажёр специалиста по закупкам", "Специалист по закупкам", "Старший специалист по закупкам", "Руководитель отдела закупок"],
+    "HR": ["Стажёр HR", "HR-специалист", "Старший HR-специалист", "Руководитель отдела кадров", "HR-директор"],
+    "QA": ["Стажёр тестировщика", "Тестировщик", "Старший тестировщик", "Ведущий тестировщик", "Руководитель отдела качества"],
+    "Управление проектами": ["Стажёр менеджера проектов", "Ассистент менеджера проектов", "Менеджер проекта", "Старший менеджер проектов", "Руководитель проектов"]
   };
   function refreshProfessionOptions() {
     const workplace = $("workplace").value;
