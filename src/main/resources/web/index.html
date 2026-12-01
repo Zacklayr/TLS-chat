@@ -368,6 +368,41 @@
   @media (max-width:900px) { .sidebar { width:280px; } }
   @media (max-width:720px) { body { padding:0; } .titlebar { min-height:48px; } .menubar { display:none; } .sidebar { width:100%; } .chat-item { margin-inline:4px; } .empty > div { border-radius:0; border-inline:0; box-shadow:none; } }
   @media (prefers-reduced-motion:reduce) { .main { transition:none; } }
+
+  /* Retro internet skin: sharper geometry, compact density, and classic bevels. */
+  :root { --retro-line:#6d8db8; --retro-shadow:#05080e; --retro-highlight:#a9c9ef; }
+  body { padding:8px; background-color:#080d17; background-image:linear-gradient(rgba(78,145,210,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(78,145,210,.055) 1px,transparent 1px),radial-gradient(ellipse at top,#18345d 0,#080d17 68%); background-size:16px 16px,16px 16px,auto; }
+  .window { border-radius:0; border:2px solid #16253c; outline:1px solid var(--retro-line); box-shadow:inset 1px 1px 0 var(--retro-highlight),inset -1px -1px 0 #000,0 0 0 1px #000,0 10px 30px #000b; }
+  .titlebar { min-height:34px; padding:5px 8px; font-family:"Lucida Console",Consolas,monospace; background:linear-gradient(#24548e,#0b1b36 55%,#08142a); }
+  .titlebar .icon { width:18px; height:18px; border-radius:1px; box-shadow:inset 1px 1px 0 #d6fff0,0 0 4px #39ff8880; }
+  .menubar { padding:4px 9px; gap:18px; background:linear-gradient(#1d304f,#101b30); color:#b7c9e4; }
+  .menubar button { padding:1px 2px; }
+  .menubar button:focus-visible,.btn:focus-visible,.folders button:focus-visible { outline:1px dotted #fff; outline-offset:2px; }
+  .sidebar { width:min(320px,31vw); background:linear-gradient(90deg,#0a111d,#0d1625); border-right:2px solid #263d61; }
+  .side-top,.folders,.chat-head,.composer,.statusbar { background:linear-gradient(#1b2e4b,#101d32); border-color:#385477; }
+  .side-top { padding:7px; }
+  .search,.composer textarea { border-radius:0; border:1px solid #000; outline:1px solid #34557d; background:#03070d; }
+  .search:focus,.composer textarea:focus { outline:1px solid #67d7ff; box-shadow:inset 1px 1px 3px #000,0 0 0 1px #67d7ff; }
+  .folders { padding:5px; }
+  .folders button,.btn { border-radius:0; min-height:30px; padding:4px 9px; border:1px solid #000; background:linear-gradient(#3b557d,#182945); box-shadow:inset 1px 1px 0 #7593bb,inset -1px -1px 0 #07101e,1px 1px 0 #000; }
+  .folders button.on,.btn.primary { background:linear-gradient(#a2ffc5,#37bd70); box-shadow:inset 1px 1px 0 #e4fff0,inset -1px -1px 0 #167343,1px 1px 0 #000; }
+  .btn:active,.folders button:active { transform:translate(1px,1px); box-shadow:inset 1px 1px 3px #07101e; }
+  .chat-item { border-radius:0; margin:0; padding:8px; border-bottom:1px solid #172943; }
+  .chat-item:hover { background:#1a3151; }
+  .chat-item.active { background:linear-gradient(90deg,#203c62,#152844); border-left:3px solid var(--accent); box-shadow:inset 0 1px 0 #537ca7,inset 0 -1px 0 #07101d; }
+  .avatar { border-radius:2px; box-shadow:inset 1px 1px 0 #e1f4ff,inset -1px -1px 0 #1b3354,1px 1px 0 #000; }
+  .main { background:#05080e; }
+  .chat-head { min-height:54px; padding:7px 10px; }
+  .feed { padding:12px 16px; gap:4px; background:radial-gradient(ellipse at 50% 0,#0a1424,#03060b 72%); }
+  .bubble { border-radius:0; padding:6px 9px 5px; box-shadow:inset 1px 1px 0 #ffffff12,inset -1px -1px 0 #000,2px 2px 0 #0008; }
+  .row.out .bubble { background:linear-gradient(#16472d,#103520); }
+  .row.in .bubble { background:linear-gradient(#1b283d,#131c2b); }
+  .bubble.tail-in,.bubble.tail-out { border-radius:0; }
+  .composer { padding:7px; }
+  .composer textarea { min-height:36px; }
+  .modal-window { border-radius:0; box-shadow:inset 1px 1px 0 #a9c9ef,inset -1px -1px 0 #000,8px 8px 0 #0008; }
+  .modal-title { border-bottom:1px solid #000; }
+  @media (max-width:720px) { body { padding:0; } .window { outline:0; border-width:0; } .sidebar { width:100%; } }
 </style>
 </head>
 <body>
@@ -410,7 +445,9 @@
           <button class="btn" id="offlineGameBtn" type="button" style="margin-top:12px">Офлайн-режим</button>
           <form id="registration" style="display:grid;gap:6px;max-width:260px;margin:14px auto 0">
             <input class="search" id="fullName" required maxlength="120" placeholder="ФИО">
-            <input class="search" id="profession" required maxlength="80" placeholder="Профессия">
+            <select class="search" id="profession" required disabled>
+              <option value="" disabled selected hidden>Сначала выберите направление...</option>
+            </select>
             <select class="search" id="workplace" required>
               <option value="" disabled selected hidden>Отдел...</option>
               <option value="Высшее руководство">Высшее руководство</option>
@@ -1172,6 +1209,32 @@
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); send(); }
   });
   $("back").addEventListener("click", () => { $("app").classList.remove("chat-open"); document.querySelector(".chat-item.active")?.focus(); });
+  const professionOptions = {
+    "Высшее руководство": ["Стажёр руководителя", "Помощник руководителя", "Менеджер", "Директор", "Заместитель директора", "CEO"],
+    "Разработка движка": ["Стажёр", "Помощник инженера", "Junior Engine Developer", "Middle Engine Developer", "Senior Engine Developer", "Engine Lead"],
+    "Разработка интеграций и портирования": ["Стажёр", "Помощник интегратора", "Junior Integration Developer", "Middle Integration Developer", "Senior Integration Developer", "Integration Lead"],
+    "Геймдизайн": ["Стажёр", "Помощник геймдизайнера", "Junior Game Designer", "Middle Game Designer", "Senior Game Designer", "Game Design Lead"],
+    "Арт и анимация": ["Стажёр", "Помощник художника", "Junior Artist", "Middle Artist", "Senior Artist", "Art Director"],
+    "Нарратив и сценарий": ["Стажёр", "Помощник сценариста", "Junior Narrative Designer", "Middle Narrative Designer", "Senior Narrative Designer", "Narrative Lead"],
+    "Звук": ["Стажёр", "Помощник звукорежиссёра", "Junior Sound Designer", "Middle Sound Designer", "Senior Sound Designer", "Audio Lead"],
+    "Локализация и адаптация": ["Стажёр", "Помощник локализатора", "Junior Localization Specialist", "Middle Localization Specialist", "Senior Localization Specialist", "Localization Lead"],
+    "Техподдержка": ["Стажёр", "Помощник специалиста", "Junior Support Specialist", "Middle Support Specialist", "Senior Support Specialist", "Support Lead"],
+    "Кибербезопасность": ["Стажёр", "Помощник аналитика", "Junior Security Analyst", "Middle Security Analyst", "Senior Security Analyst", "Security Lead"],
+    "Оборудование и закупки": ["Стажёр", "Помощник специалиста", "Junior Procurement Specialist", "Middle Procurement Specialist", "Senior Procurement Specialist", "Procurement Lead"],
+    "HR": ["Стажёр", "Помощник HR", "Junior HR Specialist", "Middle HR Specialist", "Senior HR Specialist", "HR Lead"],
+    "QA": ["Стажёр", "Помощник тестировщика", "Junior QA", "Middle QA", "Senior QA", "QA Lead"],
+    "Управление проектами": ["Стажёр", "Помощник менеджера", "Junior Project Manager", "Middle Project Manager", "Senior Project Manager", "Project Director"]
+  };
+  function refreshProfessionOptions() {
+    const workplace = $("workplace").value;
+    const options = professionOptions[workplace] || [];
+    $("profession").disabled = options.length === 0;
+    $("profession").innerHTML = options.length
+      ? `<option value="" disabled selected hidden>Уровень / роль...</option>${options.map(value => `<option value="${esc(value)}">${esc(value)}</option>`).join("")}`
+      : `<option value="" disabled selected hidden>Сначала выберите направление...</option>`;
+  }
+  $("workplace").addEventListener("change", refreshProfessionOptions);
+
   $("registration").addEventListener("submit", async e => {
     e.preventDefault();
     const status = $("registrationStatus");

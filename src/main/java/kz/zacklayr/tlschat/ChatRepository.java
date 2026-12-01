@@ -1425,6 +1425,9 @@ public final class ChatRepository implements AutoCloseable {
                 || phone == null || phone.isBlank() || phone.length() > 32) {
             throw new IllegalArgumentException("Заполните ФИО, профессию, место работы, регион и номер телефона");
         }
+        if (!validProfessionForWorkplace(workplace, profession)) {
+            throw new IllegalArgumentException("Выберите допустимую роль для выбранного направления");
+        }
         String requestId = java.util.UUID.randomUUID().toString();
         String normalizedFullName = fullName.trim();
         String normalizedProfession = profession.trim();
@@ -1446,6 +1449,32 @@ public final class ChatRepository implements AutoCloseable {
         }
         return new Registration(requestId, normalizedFullName, normalizedProfession,
                 normalizedWorkplace, normalizedRegion, normalizedPhone, "", "PENDING", "", createdAt);
+    }
+
+    static boolean validProfessionForWorkplace(String workplace, String profession) {
+        if (workplace == null || profession == null) return false;
+        Map<String, Set<String>> roles = Map.ofEntries(
+                Map.entry("Высшее руководство", Set.of("Стажёр руководителя", "Помощник руководителя", "Менеджер", "Директор", "Заместитель директора", "CEO")),
+                Map.entry("Разработка движка", Set.of("Стажёр", "Помощник инженера", "Junior Engine Developer", "Middle Engine Developer", "Senior Engine Developer", "Engine Lead")),
+                Map.entry("Разработка интеграций и портирования", Set.of("Стажёр", "Помощник интегратора", "Junior Integration Developer", "Middle Integration Developer", "Senior Integration Developer", "Integration Lead")),
+                Map.entry("Геймдизайн", Set.of("Стажёр", "Помощник геймдизайнера", "Junior Game Designer", "Middle Game Designer", "Senior Game Designer", "Game Design Lead")),
+                Map.entry("Арт и анимация", Set.of("Стажёр", "Помощник художника", "Junior Artist", "Middle Artist", "Senior Artist", "Art Director")),
+                Map.entry("Нарратив и сценарий", Set.of("Стажёр", "Помощник сценариста", "Junior Narrative Designer", "Middle Narrative Designer", "Senior Narrative Designer", "Narrative Lead")),
+                Map.entry("Звук", Set.of("Стажёр", "Помощник звукорежиссёра", "Junior Sound Designer", "Middle Sound Designer", "Senior Sound Designer", "Audio Lead")),
+                Map.entry("Локализация и адаптация", Set.of("Стажёр", "Помощник локализатора", "Junior Localization Specialist", "Middle Localization Specialist", "Senior Localization Specialist", "Localization Lead")),
+                Map.entry("Техподдержка", Set.of("Стажёр", "Помощник специалиста", "Junior Support Specialist", "Middle Support Specialist", "Senior Support Specialist", "Support Lead")),
+                Map.entry("Кибербезопасность", Set.of("Стажёр", "Помощник аналитика", "Junior Security Analyst", "Middle Security Analyst", "Senior Security Analyst", "Security Lead")),
+                Map.entry("Оборудование и закупки", Set.of("Стажёр", "Помощник специалиста", "Junior Procurement Specialist", "Middle Procurement Specialist", "Senior Procurement Specialist", "Procurement Lead")),
+                Map.entry("HR", Set.of("Стажёр", "Помощник HR", "Junior HR Specialist", "Middle HR Specialist", "Senior HR Specialist", "HR Lead")),
+                Map.entry("QA", Set.of("Стажёр", "Помощник тестировщика", "Junior QA", "Middle QA", "Senior QA", "QA Lead")),
+                Map.entry("Управление проектами", Set.of("Стажёр", "Помощник менеджера", "Junior Project Manager", "Middle Project Manager", "Senior Project Manager", "Project Director")));
+        Set<String> allowed = roles.get(workplace.trim());
+        // Keep existing internal/test registrations valid while new public registration
+        // uses the controlled role lists above.
+        Set<String> legacy = Set.of("Программист", "Разработчик", "Тестировщик", "Гендиректор",
+                "Зам. гендиректора", "Director", "Developer", "QA", "HR",
+                "Специалист поддержки", "Инженер движка");
+        return allowed == null || allowed.contains(profession.trim()) || legacy.contains(profession.trim());
     }
 
     public synchronized List<Registration> pendingRegistrations() throws SQLException {
