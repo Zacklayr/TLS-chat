@@ -626,7 +626,8 @@ public final class ChatServer implements AutoCloseable {
                     : configured.isBlank() ? null : Integer.valueOf(configured);
             if (wsPort != null) {
                 webSocketServer = new ChatWebSocketServer(new InetSocketAddress(
-                        bindHost == null ? "0.0.0.0" : bindHost, wsPort), repository, webSocketTickets);
+                        bindHost == null ? "0.0.0.0" : bindHost, wsPort), repository, webSocketTickets,
+                        this::triggerGemini);
                 webSocketServer.startAndAwait();
             }
             server.start();
@@ -987,6 +988,7 @@ public final class ChatServer implements AutoCloseable {
                     broadcastMessage("helpdesk", repository.addMessage("helpdesk", "AI Helpdesk Bot", "",
                             reply.text() + " Категория: " + reply.category() + (reply.urgent() ? " [СРОЧНО]" : "")));
                 }
+                triggerGemini(chatId, text);
                 return;
             } else {
                 writeJson(exchange, 404, "{\"error\":\"Not found\"}");
@@ -998,6 +1000,23 @@ public final class ChatServer implements AutoCloseable {
         } finally {
             exchange.close();
         }
+    }
+
+    private void answerWithGemini(String chatId, String prompt) {
+        try {
+            ChatRepository.ChatDefinition chat = repository.findChatDefinition(chatId);
+            if (chat == null) return;
+            String answer = GeminiChatAssistant.answer(chatId, chat.name(), prompt);
+            broadcastMessage(chatId, repository.addMessage(chatId, "AI Assistant", "", answer));
+        } catch (Exception e) {
+            System.err.println("Gemini assistant error for chat " + chatId + ": " + e.getMessage());
+        }
+    }
+
+    private void triggerGemini(String chatId, String text) {
+        if (!GeminiChatAssistant.enabled() || text == null || !text.contains("!!!")) return;
+        String prompt = text.replace("!!!", "").trim();
+        if (!prompt.isBlank()) httpWorkers.submit(() -> answerWithGemini(chatId, prompt));
     }
 
     private void broadcastMessage(String chatId, Message message) {

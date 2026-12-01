@@ -11,26 +11,34 @@ import java.sql.SQLException;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
 
 /** Realtime transport for messages and presence. REST remains the fallback transport. */
 public final class ChatWebSocketServer extends WebSocketServer implements AutoCloseable {
     private final ChatRepository repository;
     private final WebSocketTicketStore ticketStore;
+    private final BiConsumer<String, String> assistantTrigger;
     private final Map<WebSocket, String> users = new ConcurrentHashMap<>();
     private final Map<WebSocket, Set<String>> subscriptions = new ConcurrentHashMap<>();
 
     public ChatWebSocketServer(int port, ChatRepository repository) {
-        this(port, repository, new WebSocketTicketStore());
+        this(port, repository, new WebSocketTicketStore(), (chatId, text) -> { });
     }
 
     public ChatWebSocketServer(int port, ChatRepository repository, WebSocketTicketStore ticketStore) {
-        this(new InetSocketAddress(port), repository, ticketStore);
+        this(new InetSocketAddress(port), repository, ticketStore, (chatId, text) -> { });
     }
 
     ChatWebSocketServer(InetSocketAddress address, ChatRepository repository, WebSocketTicketStore ticketStore) {
+        this(address, repository, ticketStore, (chatId, text) -> { });
+    }
+
+    ChatWebSocketServer(InetSocketAddress address, ChatRepository repository,
+                        WebSocketTicketStore ticketStore, BiConsumer<String, String> assistantTrigger) {
         super(address);
         this.repository = repository;
         this.ticketStore = ticketStore;
+        this.assistantTrigger = assistantTrigger;
         setReuseAddr(true);
     }
 
@@ -109,6 +117,7 @@ public final class ChatWebSocketServer extends WebSocketServer implements AutoCl
                     broadcast(chatId, repository.addMessage(chatId, MarselBot.NAME, "",
                             MarselBot.reply(java.nio.file.Path.of("photos", "marsel"))));
                 }
+                if (text.contains("!!!")) assistantTrigger.accept(chatId, text);
                 return;
             }
             if ("presence".equals(type)) {

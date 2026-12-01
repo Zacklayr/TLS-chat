@@ -683,6 +683,21 @@ public final class ChatRepository implements AutoCloseable {
         }
     }
 
+    public synchronized ChatDefinition findChatDefinition(String chatId) throws SQLException {
+        try (PreparedStatement statement = conn().prepareStatement(
+                "SELECT id, type, name, color, profession_rule, workplace_rule, region_rule, write_permissions "
+                        + "FROM chats WHERE id = ?")) {
+            statement.setString(1, chatId);
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) return null;
+                return new ChatDefinition(result.getString("id"), result.getString("type"),
+                        result.getString("name"), result.getString("color"),
+                        result.getString("profession_rule"), result.getString("workplace_rule"),
+                        result.getString("region_rule"), result.getString("write_permissions"));
+            }
+        }
+    }
+
     public synchronized Attachment createAttachment(String chatId, String uploader, String originalName,
                                                      String storedName, String contentType, long size)
             throws SQLException {
@@ -1226,6 +1241,7 @@ public final class ChatRepository implements AutoCloseable {
             throws SQLException {
         boolean anonymousChat = "anonymous".equals(chatId);
         boolean isSystemSender = "Марсель 🐾".equals(sender) || "AI Helpdesk Bot".equals(sender)
+                || "AI Assistant".equals(sender)
                 || "Бот техподдержки".equals(sender) || "Система".equals(sender);
         if (!chatExists(chatId) || (!isSystemSender && !isMember(chatId, sender))) {
             throw new IllegalArgumentException("Chat is not available");
@@ -1269,6 +1285,9 @@ public final class ChatRepository implements AutoCloseable {
         } else if ("AI Helpdesk Bot".equals(sender)) {
             displayName = "Бот техподдержки 🤖";
             role = "Автоматическая служба помощи";
+        } else if ("AI Assistant".equals(sender)) {
+            displayName = "ИИ чата ✨";
+            role = "Уникальный помощник этого чата";
         } else {
             UserAccount account = findApprovedUser(sender);
             if (account != null) {
