@@ -15,7 +15,9 @@
         android:debuggable="true"
         android:enableOnBackInvokedCallback="false"
         android:extractNativeLibs="false"
+        android:icon="@drawable/tls_chat_icon"
         android:label="TLS Chat Admin"
+        android:roundIcon="@drawable/tls_chat_icon"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false" >
         <activity

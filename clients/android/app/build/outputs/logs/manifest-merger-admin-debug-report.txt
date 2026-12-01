@@ -1,25 +1,29 @@
 -- Merging decision tree log ---
 application
-INJECTED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:3:5-8:48
-MERGED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:3:5-8:48
-MERGED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:3:5-8:48
+INJECTED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:3:5-10:48
+MERGED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:3:5-10:48
+MERGED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:3:5-10:48
 INJECTED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:3:5-12:19
 	android:extractNativeLibs
 		INJECTED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml
 	android:label
 		INJECTED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml
 		ADDED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:6:9-36
+	android:roundIcon
+		ADDED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:8:9-52
+	android:icon
+		ADDED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:7:9-47
 	android:allowBackup
 		ADDED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:4:9-36
 	android:theme
-		ADDED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:7:9-40
+		ADDED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:9:9-40
 	android:enableOnBackInvokedCallback
 		ADDED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:5:9-52
 	android:usesCleartextTraffic
-		ADDED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:8:9-45
+		ADDED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:10:9-45
 manifest
-ADDED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:1:1-9:12
-MERGED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:1:1-9:12
+ADDED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:1:1-11:12
+MERGED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:1:1-11:12
 INJECTED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:1:1-13:12
 INJECTED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:1:1-13:12
 INJECTED from C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:1:1-13:12

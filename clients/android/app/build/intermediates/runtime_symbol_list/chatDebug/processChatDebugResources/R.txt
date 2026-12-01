@@ -1,1 +1,6 @@
-int style AppTheme 0x7f010000
+int drawable retro_button 0x7f010000
+int drawable retro_edit_text 0x7f010001
+int drawable tls_chat_icon 0x7f010002
+int style AppTheme 0x7f020000
+int style RetroButton 0x7f020001
+int style RetroEditText 0x7f020002

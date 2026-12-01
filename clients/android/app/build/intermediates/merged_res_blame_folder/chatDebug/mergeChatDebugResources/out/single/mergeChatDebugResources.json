@@ -1,0 +1,14 @@
+[
+    {
+        "merged": "kz.zacklayr.tlschat.android.app-chatDebug-4:/drawable_tls_chat_icon.xml.flat",
+        "source": "kz.zacklayr.tlschat.android.app-main-8:/drawable/tls_chat_icon.xml"
+    },
+    {
+        "merged": "kz.zacklayr.tlschat.android.app-chatDebug-4:/drawable_retro_button.xml.flat",
+        "source": "kz.zacklayr.tlschat.android.app-main-8:/drawable/retro_button.xml"
+    },
+    {
+        "merged": "kz.zacklayr.tlschat.android.app-chatDebug-4:/drawable_retro_edit_text.xml.flat",
+        "source": "kz.zacklayr.tlschat.android.app-main-8:/drawable/retro_edit_text.xml"
+    }
+]

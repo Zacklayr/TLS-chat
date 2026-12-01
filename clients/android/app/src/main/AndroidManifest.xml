@@ -4,6 +4,8 @@
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="false"
         android:label="${appLabel}"
+        android:icon="@drawable/tls_chat_icon"
+        android:roundIcon="@drawable/tls_chat_icon"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false" />
 </manifest>

@@ -1,3 +1,8 @@
 R_DEF: Internal format may change without notice
 local
+drawable retro_button
+drawable retro_edit_text
+drawable tls_chat_icon
 style AppTheme
+style RetroButton
+style RetroEditText

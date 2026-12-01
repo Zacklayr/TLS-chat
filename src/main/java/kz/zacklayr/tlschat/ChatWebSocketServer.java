@@ -110,7 +110,13 @@ public final class ChatWebSocketServer extends WebSocketServer implements AutoCl
                 Message message = repository.addMessage(chatId, username, account.permissions(), text);
                 broadcast(chatId, message);
                 if (GeminiChatAssistant.isAutomaticSupport(chatId)) {
-                    ChatRepository.ChatDefinition created = repository.assistantCreateDirectChat(account, text);
+                    ChatRepository.ChatDefinition created;
+                    try {
+                        created = repository.assistantCreateDirectChat(account, text);
+                    } catch (IllegalArgumentException error) {
+                        broadcast(chatId, repository.addAssistantMessage(chatId, "Не удалось создать чат: " + error.getMessage()));
+                        return;
+                    }
                     if (created != null) {
                         broadcast(chatId, repository.addAssistantMessage(chatId,
                                 "Личный чат создан: " + created.name()));

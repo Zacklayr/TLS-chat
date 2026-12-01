@@ -15,13 +15,20 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
 import android.view.View;
+import android.view.Gravity;
+import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
+import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.ScrollView;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -80,6 +87,8 @@ public final class MainActivity extends Activity {
     private ChatItem selectedChat;
     private String activeCallId;
     private String incomingCallId;
+    private String pendingCallChatId;
+    private String pendingCallMediaType;
     private WebSocketClient realtimeSocket;
     private boolean realtimeConnecting;
     private WebView webRtcView;
@@ -192,7 +201,7 @@ public final class MainActivity extends Activity {
                         if (token.trim().isEmpty()) throw new IllegalStateException("Empty session token");
                         webUserJson = response;
                         getPreferences(0).edit().putString("chat_server", server).apply();
-                        showMessenger();
+                        showMessengerModern();
                         loadChats();
                     } catch (Exception e) {
                         setStatus(e.getMessage());
@@ -281,6 +290,163 @@ public final class MainActivity extends Activity {
         connectRealtime();
     }
 
+    private void showMessengerModern() {
+        LinearLayout root = column();
+        root.setPadding(0, 0, 0, 0);
+        root.setBackgroundColor(Color.rgb(245, 247, 250));
+        status = new TextView(this);
+        status.setTextColor(Color.rgb(92, 105, 117));
+        status.setTextSize(12);
+        status.setPadding(dp(16), dp(6), dp(16), dp(6));
+        chatList = new ListView(this);
+        chatList.setBackgroundColor(Color.rgb(245, 247, 250));
+        chatList.setDivider(new android.graphics.drawable.ColorDrawable(Color.rgb(224, 230, 235)));
+        chatList.setDividerHeight(1);
+        messages = new TextView(this);
+        messages.setVisibility(View.GONE);
+        messageView = new WebView(this);
+        messageView.setBackgroundColor(Color.rgb(245, 247, 250));
+        messageView.getSettings().setJavaScriptEnabled(false);
+        messageView.getSettings().setMediaPlaybackRequiresUserGesture(true);
+        messageView.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return loadAuthorizedMedia(request.getUrl().toString());
+            }
+        });
+
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setPadding(dp(16), dp(8), dp(8), dp(8));
+        topBar.setBackgroundColor(Color.rgb(7, 94, 84));
+        TextView brand = new TextView(this);
+        brand.setText("TLS Chat");
+        brand.setTextColor(Color.WHITE);
+        brand.setTextSize(21);
+        brand.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        topBar.addView(brand, new LinearLayout.LayoutParams(0, dp(52), 1));
+        Button actions = actionButton("⋮", "Actions, calls and profile");
+        topBar.addView(actions, new LinearLayout.LayoutParams(dp(52), dp(52)));
+
+        FrameLayout content = new FrameLayout(this);
+        content.addView(chatList, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout conversation = column();
+        conversation.setPadding(0, 0, 0, 0);
+        conversation.setBackgroundColor(Color.rgb(245, 247, 250));
+        conversation.setVisibility(View.GONE);
+        LinearLayout chatBar = new LinearLayout(this);
+        chatBar.setGravity(Gravity.CENTER_VERTICAL);
+        chatBar.setPadding(dp(4), dp(4), dp(8), dp(4));
+        chatBar.setBackgroundColor(Color.rgb(7, 94, 84));
+        Button back = actionButton("‹", "Back to chats");
+        back.setTextSize(30);
+        chatBar.addView(back, new LinearLayout.LayoutParams(dp(52), dp(52)));
+        TextView chatTitle = new TextView(this);
+        chatTitle.setTextColor(Color.WHITE);
+        chatTitle.setTextSize(17);
+        chatTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        chatBar.addView(chatTitle, new LinearLayout.LayoutParams(0, -2, 1));
+        Button chatActions = actionButton("⋮", "Current chat actions");
+        chatBar.addView(chatActions, new LinearLayout.LayoutParams(dp(52), dp(52)));
+
+        composer = input("Message", false);
+        composer.setTextColor(Color.rgb(31, 41, 55));
+        composer.setHintTextColor(Color.rgb(120, 130, 140));
+        composer.setBackground(roundRect(Color.WHITE, Color.rgb(215, 222, 229), dp(22)));
+        composer.setPadding(dp(16), dp(4), dp(16), dp(4));
+        composer.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        composer.setMaxLines(4);
+        Button attach = actionButton("+", "Attach file");
+        attach.setTextColor(Color.rgb(7, 94, 84));
+        attach.setTextSize(24);
+        Button send = actionButton("➤", "Send message");
+        send.setTextSize(20);
+        send.setBackground(roundRect(Color.rgb(7, 94, 84), Color.rgb(7, 94, 84), dp(24)));
+        LinearLayout composerRow = new LinearLayout(this);
+        composerRow.setGravity(Gravity.CENTER_VERTICAL);
+        composerRow.setPadding(dp(8), dp(6), dp(8), dp(6));
+        composerRow.setBackgroundColor(Color.WHITE);
+        composerRow.addView(attach, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        composerRow.addView(composer, new LinearLayout.LayoutParams(0, dp(48), 1));
+        LinearLayout.LayoutParams sendParams = new LinearLayout.LayoutParams(dp(52), dp(48));
+        sendParams.leftMargin = dp(6);
+        composerRow.addView(send, sendParams);
+        conversation.addView(chatBar, new LinearLayout.LayoutParams(-1, dp(60)));
+        conversation.addView(messageView, new LinearLayout.LayoutParams(-1, 0, 1));
+        conversation.addView(composerRow, new LinearLayout.LayoutParams(-1, -2));
+        content.addView(conversation, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(topBar, new LinearLayout.LayoutParams(-1, dp(68)));
+        root.addView(status, new LinearLayout.LayoutParams(-1, -2));
+        root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(root);
+
+        View.OnClickListener showActions = view -> showActionsDialog();
+        actions.setOnClickListener(showActions);
+        chatActions.setOnClickListener(showActions);
+        back.setOnClickListener(view -> {
+            conversation.setVisibility(View.GONE);
+            chatList.setVisibility(View.VISIBLE);
+            status.setText("Chats");
+        });
+        chatList.setOnItemClickListener((parent, view, position, id) -> {
+            selectedChat = chatItems.get(position);
+            chatTitle.setText(selectedChat.name);
+            composer.setHint("Message in " + selectedChat.name);
+            messages.setText("Loading conversation...");
+            chatList.setVisibility(View.GONE);
+            conversation.setVisibility(View.VISIBLE);
+            loadMessages();
+        });
+        send.setOnClickListener(view -> sendMessage());
+        attach.setOnClickListener(view -> chooseAttachment());
+        loadNotifications();
+        if (!notificationPollStarted) {
+            notificationPollStarted = true;
+            scheduleNotificationPoll();
+        }
+        connectRealtime();
+    }
+
+    private Button actionButton(String label, String description) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setTextColor(Color.WHITE);
+        button.setGravity(Gravity.CENTER);
+        button.setMinWidth(dp(48));
+        button.setMinHeight(dp(48));
+        button.setContentDescription(description);
+        return button;
+    }
+
+    private GradientDrawable roundRect(int fill, int stroke, int radius) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(fill);
+        drawable.setCornerRadius(radius);
+        drawable.setStroke(dp(1), stroke);
+        return drawable;
+    }
+
+    private void showActionsDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle("Actions")
+                .setItems(new String[]{"New direct chat", "My profile", "Refresh chats", "Start audio call", "Start video call", "Schedule audio", "Schedule video", "Incoming calls", "Call history", "Logout"},
+                        (dialog, index) -> {
+                            switch (index) {
+                                case 0: chooseDirectChat(); break;
+                                case 1: editProfile(); break;
+                                case 2: loadChats(); if (selectedChat != null) loadMessages(); break;
+                                case 3: startCall("audio"); break;
+                                case 4: startCall("video"); break;
+                                case 5: scheduleCall("audio"); break;
+                                case 6: scheduleCall("video"); break;
+                                case 7: checkIncomingCalls(); break;
+                                case 8: loadCallHistory(); break;
+                                case 9: request("POST", "/api/logout", null, ignored -> clearSession()); break;
+                                default: break;
+                            }
+                        }).show();
+    }
+
     private void openWebRtcClient() {
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
                 || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -323,11 +489,22 @@ public final class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 if ("about:blank".equals(url)) return;
                 if (!employeePage(url)) { view.loadUrl("about:blank"); return; }
-                if (sessionInjected[0] || token == null || webUserJson == null) return;
-                sessionInjected[0] = true;
-                String script = "localStorage.setItem('tlsChatToken'," + JSONObject.quote(token)
-                        + ");localStorage.setItem('tlsChatUser'," + JSONObject.quote(webUserJson) + ");";
-                view.evaluateJavascript(script, ignored -> view.reload());
+                if (!sessionInjected[0]) {
+                    if (token == null || webUserJson == null) return;
+                    sessionInjected[0] = true;
+                    String script = "localStorage.setItem('tlsChatToken'," + JSONObject.quote(token)
+                            + ");localStorage.setItem('tlsChatUser'," + JSONObject.quote(webUserJson) + ");";
+                    view.evaluateJavascript(script, ignored -> view.reload());
+                    return;
+                }
+                if (pendingCallChatId != null && pendingCallMediaType != null) {
+                    String chatId = JSONObject.quote(pendingCallChatId);
+                    String media = JSONObject.quote(pendingCallMediaType);
+                    pendingCallChatId = null;
+                    pendingCallMediaType = null;
+                    view.evaluateJavascript("setTimeout(function(){if(window.openChat){openChat(" + chatId
+                            + ");}setTimeout(function(){if(window.startCall){startCall(" + media + ");}},900);},250);", null);
+                }
             }
         });
         webView.setWebChromeClient(new WebChromeClient() {
@@ -376,16 +553,14 @@ public final class MainActivity extends Activity {
             try {
                 JSONArray array = new JSONArray(response);
                 chatItems.clear();
-                List<String> labels = new ArrayList<>();
                 for (int i = 0; i < array.length(); i++) {
                     JSONObject item = array.getJSONObject(i);
                     ChatItem chat = new ChatItem(item.getString("id"), item.getString("name"));
                     chatItems.add(chat);
-                    labels.add(chat.name);
                 }
-                chatList.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, labels));
+                chatList.setAdapter(new ChatAdapter());
                 subscribeRealtimeChats();
-                setStatus("Connected · " + labels.size() + " chats");
+                setStatus("Connected · " + chatItems.size() + " chats");
             } catch (Exception e) {
                 setStatus(e.getMessage());
             }
@@ -414,7 +589,7 @@ public final class MainActivity extends Activity {
     }
 
     private String renderMessagesHtml(JSONArray array) {
-        StringBuilder page = new StringBuilder("<html><meta name='viewport' content='width=device-width'><style>body{background:#05080e;color:#d6deeb;font-family:Tahoma,Verdana,sans-serif;font-size:14px;padding:10px} .msg{background:#17243a;border:1px solid #385477;padding:8px;margin:5px 0;word-wrap:break-word} .name{color:#58c7ff;font-weight:bold} img,video{display:block;max-width:100%;max-height:280px;margin-top:6px;background:#000;border:1px solid #000} video{width:360px} a{color:#55f39b}</style><body>");
+        StringBuilder page = new StringBuilder("<html><meta name='viewport' content='width=device-width'><style>body{background:#f5f7fa;color:#17202a;font-family:Tahoma,Verdana,sans-serif;font-size:14px;padding:10px} .msg{background:#fff;border:1px solid #e3e8ed;border-radius:12px;padding:10px;margin:7px 0;word-wrap:break-word;box-shadow:0 1px 2px #dfe5ea} .name{color:#075e54;font-weight:bold} img,video{display:block;max-width:100%;max-height:280px;margin-top:6px;background:#e9eef2;border-radius:10px} video{width:360px} a{color:#168aad}</style><body>");
         Pattern filePattern = Pattern.compile("\\[file:(.+?)\\|(.+?)\\]");
         Pattern photoPattern = Pattern.compile("\\[photo:(.+?)\\]");
         for (int i = 0; i < array.length(); i++) {
@@ -474,6 +649,7 @@ public final class MainActivity extends Activity {
                     connectRealtime();
                 }
                 loadNotifications();
+                checkIncomingCalls();
                 if (webRtcView == null) loadMessages();
                 scheduleNotificationPoll();
             }
@@ -881,23 +1057,10 @@ public final class MainActivity extends Activity {
             setStatus("Select a direct chat first");
             return;
         }
-        request("GET", "/api/chats/" + selectedChat.id + "/peer", null, peerResponse -> {
-            try {
-                String peer = new JSONObject(peerResponse).getString("username");
-                String body = "{\"chatId\":\"" + escape(selectedChat.id) + "\",\"username\":\""
-                        + escape(peer) + "\",\"mediaType\":\"" + escape(mediaType) + "\"}";
-                request("POST", "/api/calls", body, response -> {
-                    try {
-                        activeCallId = new JSONObject(response).getString("id");
-                        setStatus("Call ringing (" + mediaType + "); open WebRTC client for audio/video");
-                    } catch (Exception e) {
-                        setStatus(e.getMessage());
-                    }
-                });
-            } catch (Exception e) {
-                setStatus(e.getMessage());
-            }
-        });
+        pendingCallChatId = selectedChat.id;
+        pendingCallMediaType = mediaType;
+        setStatus("Opening " + mediaType + " call...");
+        openWebRtcClient();
     }
 
     private void checkIncomingCalls() {
@@ -985,9 +1148,72 @@ public final class MainActivity extends Activity {
         android.webkit.WebStorage.getInstance().deleteAllData();
         showLogin();
     }
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private final class ChatAdapter extends BaseAdapter {
+        @Override public int getCount() { return chatItems.size(); }
+        @Override public Object getItem(int position) { return chatItems.get(position); }
+        @Override public long getItemId(int position) { return position; }
+
+        @Override public View getView(int position, View recycled, ViewGroup parent) {
+            ChatItem chat = chatItems.get(position);
+            LinearLayout row = new LinearLayout(MainActivity.this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(14), dp(8), dp(14), dp(8));
+            row.setMinimumHeight(dp(76));
+            row.setBackgroundColor(Color.WHITE);
+
+            TextView avatar = new TextView(MainActivity.this);
+            avatar.setText(initials(chat.name));
+            avatar.setTextColor(Color.WHITE);
+            avatar.setTextSize(17);
+            avatar.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            avatar.setGravity(Gravity.CENTER);
+            avatar.setBackground(circleColor(chat.name));
+            row.addView(avatar, new LinearLayout.LayoutParams(dp(52), dp(52)));
+
+            LinearLayout details = new LinearLayout(MainActivity.this);
+            details.setOrientation(LinearLayout.VERTICAL);
+            details.setGravity(Gravity.CENTER_VERTICAL);
+            details.setPadding(dp(14), 0, 0, 0);
+            TextView title = new TextView(MainActivity.this);
+            title.setText(chat.name);
+            title.setTextColor(Color.rgb(22, 32, 42));
+            title.setTextSize(17);
+            title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            TextView preview = new TextView(MainActivity.this);
+            preview.setText("Tap to open conversation");
+            preview.setTextColor(Color.rgb(103, 116, 128));
+            preview.setTextSize(13);
+            details.addView(title);
+            details.addView(preview);
+            row.addView(details, new LinearLayout.LayoutParams(0, -1, 1));
+            return row;
+        }
+    }
+
+    private String initials(String name) {
+        String[] words = name == null ? new String[0] : name.trim().split("\\s+");
+        if (words.length == 0 || words[0].isEmpty()) return "?";
+        if (words.length == 1) return words[0].substring(0, 1).toUpperCase();
+        return (words[0].substring(0, 1) + words[1].substring(0, 1)).toUpperCase();
+    }
+
+    private GradientDrawable circleColor(String value) {
+        int[] colors = {Color.rgb(0, 137, 123), Color.rgb(35, 158, 217), Color.rgb(122, 91, 166), Color.rgb(232, 126, 4)};
+        int index = Math.abs(value == null ? 0 : value.hashCode()) % colors.length;
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(colors[index]);
+        drawable.setShape(GradientDrawable.OVAL);
+        return drawable;
+    }
+
     private LinearLayout column() {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setBackgroundColor(android.graphics.Color.rgb(8, 13, 23));
         int padding = (int) (16 * getResources().getDisplayMetrics().density);
         layout.setPadding(padding, padding, padding, padding);
         return layout;
@@ -998,10 +1224,11 @@ public final class MainActivity extends Activity {
         label.setText(title);
         label.setTextSize(26);
         label.setTypeface(null, android.graphics.Typeface.BOLD);
-        label.setTextColor(android.graphics.Color.rgb(25, 48, 70));
+        label.setTextColor(android.graphics.Color.rgb(85, 243, 155));
         layout.addView(label);
         TextView description = new TextView(this);
         description.setText(subtitle);
+        description.setTextColor(android.graphics.Color.rgb(125, 138, 166));
         description.setTextSize(14);
         description.setPadding(0, 8, 0, 24);
         layout.addView(description);
@@ -1010,6 +1237,7 @@ public final class MainActivity extends Activity {
     private void showForm(LinearLayout form) {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
+        scroll.setBackgroundColor(android.graphics.Color.rgb(8, 13, 23));
         scroll.addView(form);
         setContentView(scroll);
     }

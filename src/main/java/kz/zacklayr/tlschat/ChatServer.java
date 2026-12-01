@@ -498,8 +498,11 @@ public final class ChatServer implements AutoCloseable {
                 }
                 exchange.getResponseHeaders().set("Content-Type", attachment.contentType());
                 String downloadName = attachment.originalName().replaceAll("[\\\"\\r\\n]", "_");
-                exchange.getResponseHeaders().set("Content-Disposition", "attachment; filename=\""
-                        + downloadName + "\"");
+                boolean inlineMedia = attachment.contentType().toLowerCase(Locale.ROOT).startsWith("image/")
+                        || attachment.contentType().toLowerCase(Locale.ROOT).startsWith("video/")
+                        || attachment.contentType().toLowerCase(Locale.ROOT).startsWith("audio/");
+                exchange.getResponseHeaders().set("Content-Disposition", (inlineMedia ? "inline" : "attachment")
+                        + "; filename=\"" + downloadName + "\"");
                 securityHeaders(exchange);
                 exchange.sendResponseHeaders(200, data.length);
                 try (OutputStream output = exchange.getResponseBody()) {

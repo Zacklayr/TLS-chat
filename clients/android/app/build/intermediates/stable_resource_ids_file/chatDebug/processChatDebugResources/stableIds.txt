@@ -1,1 +1,6 @@
-kz.zacklayr.tlschat.android.chat:style/AppTheme = 0x7f010000
+kz.zacklayr.tlschat.android.chat:style/RetroEditText = 0x7f020002
+kz.zacklayr.tlschat.android.chat:drawable/tls_chat_icon = 0x7f010002
+kz.zacklayr.tlschat.android.chat:style/RetroButton = 0x7f020001
+kz.zacklayr.tlschat.android.chat:drawable/retro_edit_text = 0x7f010001
+kz.zacklayr.tlschat.android.chat:style/AppTheme = 0x7f020000
+kz.zacklayr.tlschat.android.chat:drawable/retro_button = 0x7f010000

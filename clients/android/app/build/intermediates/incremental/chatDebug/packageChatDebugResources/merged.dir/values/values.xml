@@ -1,7 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#19d3c5</item>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:windowBackground">#080D17</item>
+        <item name="android:colorAccent">#55F39B</item>
+        <item name="android:colorControlActivated">#55F39B</item>
+        <item name="android:colorControlHighlight">#3358C7FF</item>
+        <item name="android:statusBarColor">#07101E</item>
+        <item name="android:navigationBarColor">#03060B</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:buttonStyle">@style/RetroButton</item>
+        <item name="android:editTextStyle">@style/RetroEditText</item>
+    </style>
+    <style name="RetroButton" parent="@android:style/Widget.Material.Button">
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">#DDEBFF</item>
+        <item name="android:background">@drawable/retro_button</item>
+    </style>
+    <style name="RetroEditText" parent="@android:style/Widget.Material.EditText">
+        <item name="android:minHeight">48dp</item>
+        <item name="android:textColor">#DDEBFF</item>
+        <item name="android:textColorHint">#7D8AA6</item>
+        <item name="android:background">@drawable/retro_edit_text</item>
     </style>
 </resources>

@@ -39,16 +39,16 @@ public final class AdminActivity extends Activity {
         login();
     }
     private int dp(int n) { return (int)(getResources().getDisplayMetrics().density * n); }
-    private LinearLayout column() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }
+    private LinearLayout column() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setBackgroundColor(0xff080d17); return l; }
     private void page(String title, Runnable parent) {
         back = parent;
-        root = column(); root.setPadding(dp(16), dp(12), dp(16), dp(12)); root.setBackgroundColor(0xfff5f7fb);
+        root = column(); root.setPadding(dp(16), dp(12), dp(16), dp(12)); root.setBackgroundColor(0xff080d17);
         setContentView(root);
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             v.setPadding(dp(16) + insets.getSystemWindowInsetLeft(), dp(12) + insets.getSystemWindowInsetTop(), dp(16) + insets.getSystemWindowInsetRight(), dp(12) + insets.getSystemWindowInsetBottom());
             return insets;
         });
-        TextView heading = text(root, title); heading.setTextSize(24); heading.setTextColor(0xff153354);
+        TextView heading = text(root, title); heading.setTextSize(24); heading.setTextColor(0xff55f39b);
         if (parent != null) button(root, "‹ Назад", parent);
         message = text(root, ""); message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); progress.setIndeterminate(true); root.addView(progress); progress.setVisibility(View.GONE);
@@ -56,7 +56,7 @@ public final class AdminActivity extends Activity {
         content = column(); scroll.addView(content);
     }
     private TextView text(LinearLayout into, String value) {
-        TextView t = new TextView(this); t.setText(value); t.setTextSize(16); t.setTextColor(0xff25364a); t.setPadding(0, dp(7), 0, dp(7)); into.addView(t); return t;
+        TextView t = new TextView(this); t.setText(value); t.setTextSize(16); t.setTextColor(0xffd6deeb); t.setPadding(0, dp(7), 0, dp(7)); into.addView(t); return t;
     }
     private Button button(LinearLayout into, String label, Runnable action) {
         Button b = new Button(this); b.setText(label); b.setAllCaps(false); b.setMinHeight(dp(48)); into.addView(b); b.setOnClickListener(v -> { if (!busy) { try { action.run(); } catch (Exception e) { error(e.getMessage()); } } }); return b;
@@ -73,8 +73,8 @@ public final class AdminActivity extends Activity {
     }
     private String[] withCurrent(String[] choices, String current) { if(Arrays.asList(choices).contains(current)) return choices; String[] result=Arrays.copyOf(choices,choices.length+1); result[choices.length]=current; return result; }
     private String val(EditText e) { return e.getText().toString().trim(); }
-    private void error(String s) { message.setTextColor(0xffb42318); message.setText(s == null ? "Не удалось выполнить действие" : s); }
-    private void notice(String s) { message.setTextColor(0xff166534); message.setText(s); }
+    private void error(String s) { message.setTextColor(0xffff6b7a); message.setText(s == null ? "Не удалось выполнить действие" : s); }
+    private void notice(String s) { message.setTextColor(0xff55f39b); message.setText(s); }
     private void enable(View v, boolean enabled) { v.setEnabled(enabled); if(v instanceof ViewGroup) for(int i=0;i<((ViewGroup)v).getChildCount();i++) enable(((ViewGroup)v).getChildAt(i), enabled); }
     private void confirm(String title, String body, Runnable action) { new AlertDialog.Builder(this).setTitle(title).setMessage(body).setNegativeButton("Отмена", null).setPositiveButton("Подтвердить", (d,w) -> action.run()).show(); }
     private static JSONObject json(String... pairs) { JSONObject j=new JSONObject(); try { for(int i=0;i<pairs.length;i+=2) j.put(pairs[i],pairs[i+1]); } catch(JSONException e) { throw new IllegalArgumentException(e); } return j; }

@@ -67,6 +67,9 @@ final class GeminiChatAssistant {
             throw new IllegalStateException("GEMINI_API_KEY is not configured");
         }
         String instruction = profile(chatId, chatName);
+        instruction += "\nОтвечай по-русски коротко и конкретно. Не используй корпоративные шаблоны, эмодзи, длинные заголовки и выдуманные решения. "
+                + "Сначала дай прямой ответ, затем максимум 2 коротких пункта действий. Если это сводка — максимум 3 строки: факт, решение, следующий шаг. "
+                + "Не пиши, что сотрудник должен что-то сделать, если это не следует из переписки.";
         String prompt = "Ты встроенный ИИ корпоративного чата '" + chatName + "'.\n"
                 + instruction + "\n\nЗапрос сотрудника:\n" + question;
         if (!conversation.isBlank()) {

@@ -6,6 +6,30 @@
                 {
                     "source": "C:\\Users\\ZACKLAYR\\Desktop\\TLS-chat\\clients\\android\\app\\src\\main\\res\\values\\styles.xml",
                     "from": {
+                        "startLines": "1,15,25",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "16,806,1283",
+                        "endLines": "13,23,30",
+                        "endColumns": "12,12,12",
+                        "endOffsets": "800,1277,1609"
+                    },
+                    "to": {
+                        "startLines": "2,15,24",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "55,844,1320",
+                        "endLines": "14,23,29",
+                        "endColumns": "12,12,12",
+                        "endOffsets": "839,1315,1646"
+                    }
+                }
+            ]
+        },
+        {
+            "outputFile": "C:\\Users\\ZACKLAYR\\.gradle\\daemon\\9.6.0\\kz.zacklayr.tlschat.android.app-chatDebug-4:\\values_values.arsc.flat",
+            "map": [
+                {
+                    "source": "C:\\Users\\ZACKLAYR\\Desktop\\TLS-chat\\clients\\android\\app\\src\\main\\res\\values\\styles.xml",
+                    "from": {
                         "startLines": "1",
                         "startColumns": "4",
                         "startOffsets": "16",

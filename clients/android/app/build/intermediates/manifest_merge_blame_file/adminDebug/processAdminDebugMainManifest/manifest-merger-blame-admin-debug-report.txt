@@ -19,33 +19,37 @@
 16        android:enableOnBackInvokedCallback="false"
 16-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:5:9-52
 17        android:extractNativeLibs="false"
-18        android:label="TLS Chat Admin"
-18-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:6:9-36
-19        android:theme="@style/AppTheme"
-19-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:7:9-40
-20        android:usesCleartextTraffic="false" >
-20-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:8:9-45
-21        <activity
-21-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:4:9-11:20
-22            android:name="kz.zacklayr.tlschat.android.AdminActivity"
-22-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:4:19-48
-23            android:configChanges="orientation|screenSize|keyboardHidden"
-23-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:5:13-74
-24            android:exported="true"
-24-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:4:49-72
-25            android:windowSoftInputMode="adjustResize" >
-25-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:6:13-55
-26            <intent-filter>
-26-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:7:13-10:29
-27                <action android:name="android.intent.action.MAIN" />
-27-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:8:17-69
-27-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:8:25-66
-28
-29                <category android:name="android.intent.category.LAUNCHER" />
-29-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:9:17-77
-29-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:9:27-74
-30            </intent-filter>
-31        </activity>
-32    </application>
-33
-34</manifest>
+18        android:icon="@drawable/tls_chat_icon"
+18-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:7:9-47
+19        android:label="TLS Chat Admin"
+19-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:6:9-36
+20        android:roundIcon="@drawable/tls_chat_icon"
+20-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:8:9-52
+21        android:theme="@style/AppTheme"
+21-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:9:9-40
+22        android:usesCleartextTraffic="false" >
+22-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\main\AndroidManifest.xml:10:9-45
+23        <activity
+23-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:4:9-11:20
+24            android:name="kz.zacklayr.tlschat.android.AdminActivity"
+24-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:4:19-48
+25            android:configChanges="orientation|screenSize|keyboardHidden"
+25-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:5:13-74
+26            android:exported="true"
+26-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:4:49-72
+27            android:windowSoftInputMode="adjustResize" >
+27-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:6:13-55
+28            <intent-filter>
+28-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:7:13-10:29
+29                <action android:name="android.intent.action.MAIN" />
+29-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:8:17-69
+29-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:8:25-66
+30
+31                <category android:name="android.intent.category.LAUNCHER" />
+31-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:9:17-77
+31-->C:\Users\ZACKLAYR\Desktop\TLS-chat\clients\android\app\src\admin\AndroidManifest.xml:9:27-74
+32            </intent-filter>
+33        </activity>
+34    </application>
+35
+36</manifest>

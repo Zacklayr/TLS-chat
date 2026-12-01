@@ -817,7 +817,8 @@ public final class ChatRepository implements AutoCloseable {
                                                                  String firstUsername,
                                                                  String secondUsername) throws SQLException {
         if (requester == null || !(hasPermission(requester, "ceo")
-                || hasPermission(requester, "support_lead") || hasPermission(requester, "manage_chats"))) {
+                || hasPermission(requester, "support_lead") || hasPermission(requester, "support_agent")
+                || hasPermission(requester, "manage_chats"))) {
             throw new IllegalArgumentException("Только руководство может создавать личные чаты");
         }
         UserAccount first = findApprovedUser(firstUsername);
@@ -842,6 +843,14 @@ public final class ChatRepository implements AutoCloseable {
 
     public synchronized ChatDefinition assistantCreateDirectChat(UserAccount requester, String text)
             throws SQLException {
+        if (text != null) {
+            java.util.regex.Matcher command = java.util.regex.Pattern.compile(
+                    "(?i)(?:создай|создать|соедини|connect|create).*?@([A-Za-z0-9_.-]+).*?@([A-Za-z0-9_.-]+)")
+                    .matcher(text);
+            if (command.find()) {
+                return createDirectChatBetween(requester, command.group(1), command.group(2));
+            }
+        }
         if (text == null || !(text.toLowerCase(Locale.ROOT).contains("создай")
                 || text.toLowerCase(Locale.ROOT).contains("создать"))
                 || !text.toLowerCase(Locale.ROOT).contains("чат")) return null;
