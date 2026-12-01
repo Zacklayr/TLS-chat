@@ -332,13 +332,22 @@ class ChatRepositoryTest {
             ChatRepository.Call call = repository.createCall(direct.id(), "ceo", "employee", "video");
             repository.addCallEvent(call.id(), "ceo", "offer", "{\"sdp\":\"test-offer\"}");
             assertEquals(1, repository.findCallEvents(call.id(), "employee", 0).size());
+            assertEquals("RINGING", repository.findCall(call.id()).status());
+            assertTrue(repository.findIncomingCalls("employee").stream().anyMatch(incoming -> call.id().equals(incoming.id())));
+            repository.addCallEvent(call.id(), "employee", "accept", "");
+            repository.addCallEvent(call.id(), "ceo", "end", "");
+            assertEquals("ENDED", repository.findCall(call.id()).status());
+
             ChatRepository.Call missedCall = repository.createCall(direct.id(), "ceo", "employee", "audio");
             repository.expireStaleCallsAt(Instant.now().plus(3, ChronoUnit.MINUTES));
             assertEquals("MISSED", repository.findCall(missedCall.id()).status());
             assertThrows(IllegalArgumentException.class,
                     () -> repository.addCallEvent(missedCall.id(), "employee", "accept", ""));
             repository.addMessage(direct.id(), "ceo", ceo.permissions(), "Important message");
-            assertEquals(1, repository.findMessages(direct.id(), "employee").size());
+            var history = repository.findMessages(direct.id(), "employee");
+            assertEquals(3, history.size());
+            assertTrue(history.stream().anyMatch(message -> message.text().contains("видеозвонок завершён")));
+            assertTrue(history.stream().anyMatch(message -> message.text().contains("аудиозвонок пропущен")));
         }
     }
 

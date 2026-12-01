@@ -971,6 +971,8 @@ public final class ChatServer implements AutoCloseable {
                 writeJson(exchange, 201, chatJson(chat));
             } else if ("GET".equals(exchange.getRequestMethod()) && "/api/chats".equals(path)) {
                 writeJson(exchange, 200, chatsJson(repository.findChatsForUser(account)));
+            } else if ("GET".equals(exchange.getRequestMethod()) && parts.length == 5 && "members".equals(parts[4])) {
+                writeJson(exchange, 200, stringsJson(repository.findChatMembers(parts[3], account.username())));
             } else if ("GET".equals(exchange.getRequestMethod()) && parts.length == 5 && "peer".equals(parts[4])) {
                 String peer = repository.findChatPeer(parts[3], account.username());
                 writeJson(exchange, 200, "{\"username\":\"" + escape(peer) + "\"}");

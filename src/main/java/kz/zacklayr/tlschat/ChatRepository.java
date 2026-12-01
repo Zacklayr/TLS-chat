@@ -690,6 +690,22 @@ public final class ChatRepository implements AutoCloseable {
         }
     }
 
+    public synchronized List<String> findChatMembers(String chatId, String username) throws SQLException {
+        if (!isChatMember(chatId, username)) {
+            throw new IllegalArgumentException("Chat is not available");
+        }
+        List<String> members = new ArrayList<>();
+        try (PreparedStatement statement = conn().prepareStatement(
+                "SELECT username FROM chat_members WHERE chat_id = ? AND username <> ? ORDER BY username")) {
+            statement.setString(1, chatId);
+            statement.setString(2, username);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) members.add(result.getString("username"));
+            }
+        }
+        return members;
+    }
+
     public synchronized ChatDefinition findChatDefinition(String chatId) throws SQLException {
         try (PreparedStatement statement = conn().prepareStatement(
                 "SELECT id, type, name, color, profession_rule, workplace_rule, region_rule, write_permissions "
@@ -1215,7 +1231,7 @@ public final class ChatRepository implements AutoCloseable {
             }
         }
         String status = switch (eventType) {
-            case "accept", "offer", "answer", "candidate" -> "ACTIVE";
+            case "accept" -> "ACTIVE";
             case "reject" -> "REJECTED";
             case "end" -> "ENDED";
             default -> call.status();
@@ -1229,8 +1245,23 @@ public final class ChatRepository implements AutoCloseable {
                 statement.setString(3, callId);
                 statement.executeUpdate();
             }
+            if ("ENDED".equals(status) || "REJECTED".equals(status)) {
+                addCallHistoryMessage(call, status);
+            }
         }
         return new CallEvent(eventId, callId, sender, eventType, payload == null ? "" : payload, createdAt);
+    }
+
+    private void addCallHistoryMessage(Call call, String status) throws SQLException {
+        String mediaType = "video".equals(call.mediaType()) ? "видеозвонок" : "аудиозвонок";
+        String outcome = switch (status) {
+            case "MISSED" -> "пропущен";
+            case "REJECTED" -> "отклонён";
+            case "ENDED" -> "завершён";
+            default -> throw new IllegalArgumentException("Unsupported call history status");
+        };
+        addMessage(call.chatId(), "Система", "", "Звонок: " + mediaType + " " + outcome
+                + " (" + call.caller() + " → " + call.callee() + ")", true);
     }
 
     public synchronized void expireStaleCalls() throws SQLException {
@@ -1239,11 +1270,26 @@ public final class ChatRepository implements AutoCloseable {
 
     void expireStaleCallsAt(Instant now) throws SQLException {
         Instant cutoff = now.minus(2, ChronoUnit.MINUTES);
+        List<Call> staleCalls = new ArrayList<>();
         try (PreparedStatement statement = conn().prepareStatement(
-                "UPDATE calls SET status = 'MISSED', ended_at = ? WHERE status = 'RINGING' AND created_at < ?")) {
-            statement.setString(1, now.toString());
-            statement.setString(2, cutoff.toString());
-            statement.executeUpdate();
+                "SELECT id, chat_id, caller, callee, media_type, status, created_at, ended_at " +
+                        "FROM calls WHERE status = 'RINGING' AND created_at < ?")) {
+            statement.setString(1, cutoff.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    staleCalls.add(callFrom(result));
+                }
+            }
+        }
+        try (PreparedStatement statement = conn().prepareStatement(
+                "UPDATE calls SET status = 'MISSED', ended_at = ? WHERE id = ? AND status = 'RINGING'")) {
+            for (Call call : staleCalls) {
+                statement.setString(1, now.toString());
+                statement.setString(2, call.id());
+                if (statement.executeUpdate() == 1) {
+                    addCallHistoryMessage(call, "MISSED");
+                }
+            }
         }
     }
 

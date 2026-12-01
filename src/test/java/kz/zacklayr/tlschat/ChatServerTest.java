@@ -303,6 +303,14 @@ class ChatServerTest {
             assertEquals(200, incoming.statusCode());
             assertTrue(incoming.body().contains(callId));
 
+            HttpResponse<String> offer = postCallEvent(client, base, callId, callerToken, "offer");
+            assertEquals(201, offer.statusCode());
+            HttpResponse<String> incomingAfterOffer = client.send(HttpRequest.newBuilder(
+                            URI.create(base + "/api/calls/incoming"))
+                    .header("Authorization", "Bearer " + calleeToken).GET().build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, incomingAfterOffer.statusCode());
+            assertTrue(incomingAfterOffer.body().contains(callId));
+
             HttpResponse<String> accepted = postCallEvent(client, base, callId, calleeToken, "accept");
             assertEquals(201, accepted.statusCode());
             HttpResponse<String> active = client.send(HttpRequest.newBuilder(URI.create(base + "/api/calls/" + callId))
@@ -316,6 +324,10 @@ class ChatServerTest {
                     .header("Authorization", "Bearer " + calleeToken).GET().build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, finished.statusCode());
             assertTrue(finished.body().contains("\"status\":\"ENDED\""));
+            HttpResponse<String> chatHistory = client.send(HttpRequest.newBuilder(URI.create(base + "/api/chats/" + directChatId))
+                    .header("Authorization", "Bearer " + calleeToken).GET().build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, chatHistory.statusCode());
+            assertTrue(chatHistory.body().contains("аудиозвонок завершён"));
         } finally {
             Files.deleteIfExists(database);
         }
