@@ -363,6 +363,7 @@ public final class ChatRepository implements AutoCloseable {
                         "WHERE cm_online.chat_id = c.id AND u.status = 'APPROVED' AND u.presence = 'online') AS online_count, " +
                         "(SELECT COUNT(*) FROM messages m WHERE m.chat_id = c.id) AS message_count " +
                         "FROM chats c JOIN chat_members cm ON cm.chat_id = c.id AND cm.username = ? " +
+                        "WHERE c.id <> 'dept-support' " +
                         "ORDER BY c.type, c.name")) {
             statement.setString(1, user.username());
             try (ResultSet result = statement.executeQuery()) {

@@ -74,7 +74,10 @@
     display: flex; gap: 14px; padding: 3px 8px;
     background: var(--panel-2); border-bottom: 1px solid var(--border); color: var(--muted);
   }
-  .menubar span:hover { color: var(--accent); cursor: pointer; }
+  .menubar button { border: 0; padding: 0; background: transparent; color: inherit; cursor: pointer; }
+  .menubar button:hover { color: var(--accent); }
+  body.compact-view .chat-item { padding-top: 4px; padding-bottom: 4px; }
+  body.compact-view .avatar { width: 32px; height: 32px; font-size: 12px; }
 
   /* ---------- кнопки и поля ---------- */
   .btn {
@@ -375,8 +378,10 @@
     <span class="spacer"></span>
     <div class="btns" aria-hidden="true"><span>_</span><span>□</span><span>×</span></div>
   </div>
-  <div class="menubar" aria-hidden="true" inert>
-    <span>Файл</span><span>Вид</span><span>Чат</span><span>Контакты</span><span>Настройки</span><span>Справка</span>
+  <div class="menubar">
+    <button type="button" id="viewMenu">Вид</button>
+    <button type="button" id="settingsMenu">Настройки</button>
+    <button type="button" id="helpMenu">Справка</button>
   </div>
 
   <div class="app" id="app">
@@ -521,6 +526,18 @@
       <button type="button" class="modal-close" aria-label="Закрыть" onclick="$('seenModal').style.display='none'">×</button>
     </div>
     <div class="modal-body" id="seenModalList"></div>
+  </div>
+</div>
+
+<div id="helpModal" class="modal-overlay" style="display:none" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal-window">
+    <div class="modal-title"><span>Справка TLS Chat</span><button type="button" class="modal-close" aria-label="Закрыть" id="closeHelp">×</button></div>
+    <div class="modal-body">
+      <p><b>Чаты:</b> выберите чат слева, напишите сообщение и нажмите Enter.</p>
+      <p><b>ИИ:</b> начните сообщение со знака <code>!!!</code>, например: <code>!!! составь план задачи</code>.</p>
+      <p><b>Вложения:</b> используйте кнопку скрепки. Для звонка откройте личный чат.</p>
+      <p id="helpStatus" style="color:var(--muted)"></p>
+    </div>
   </div>
 </div>
 
@@ -1037,6 +1054,22 @@
     filter = b.dataset.f;
     renderChats();
   }));
+  $("viewMenu").addEventListener("click", () => {
+    document.body.classList.toggle("compact-view");
+    $("helpStatus").textContent = document.body.classList.contains("compact-view")
+      ? "Компактный вид включён."
+      : "Обычный вид включён.";
+  });
+  $("settingsMenu").addEventListener("click", () => {
+    if (currentUser) {
+      openProfile();
+    } else {
+      $("loginStatus").textContent = "Сначала войдите в систему, чтобы открыть настройки.";
+      $("loginUsername").focus();
+    }
+  });
+  $("helpMenu").addEventListener("click", () => { $("helpModal").style.display = "flex"; });
+  $("closeHelp").addEventListener("click", () => { $("helpModal").style.display = "none"; });
   $("search").addEventListener("input", renderChats);
   $("input").addEventListener("input", () => {
     if (!current || !realtimeSocket || realtimeSocket.readyState !== WebSocket.OPEN) return;
