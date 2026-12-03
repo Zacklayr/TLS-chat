@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1600" viewBox="0 0 1080 1600" role="img" aria-labelledby="title desc">
+  <title id="title">TLS Chat — корпоративный мессенджер в стиле интернета 2000-х</title>
+  <desc id="desc">Постер о TLS Chat: групповые и личные чаты, сообщения в реальном времени, обмен файлами, звонки и управление доступами.</desc>
+  <defs>
+    <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#dbe7ef"/><stop offset="1" stop-color="#9fb4c6"/></linearGradient>
+    <linearGradient id="titlebar" x2="0" y2="1"><stop stop-color="#66b6f4"/><stop offset=".18" stop-color="#1685db"/><stop offset=".5" stop-color="#0668be"/><stop offset="1" stop-color="#004b9b"/></linearGradient>
+    <linearGradient id="button" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".42" stop-color="#e9f4fc"/><stop offset=".5" stop-color="#d3e9f7"/><stop offset="1" stop-color="#a8cee6"/></linearGradient>
+    <linearGradient id="teal" x2="0" y2="1"><stop stop-color="#c4f7f1"/><stop offset=".5" stop-color="#5cd6c9"/><stop offset="1" stop-color="#18a99f"/></linearGradient>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#7796ad" opacity=".33"/></pattern>
+    <pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 3.5H4" stroke="#164b72" stroke-opacity=".06"/></pattern>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="5" dy="7" stdDeviation="5" flood-color="#132d46" flood-opacity=".3"/></filter>
+    <style>
+      .ui{font-family:Tahoma,Arial,sans-serif;fill:#132f4b}.small{font-family:Tahoma,Arial,sans-serif;fill:#315a7b;font-size:17px}.heading{font-family:Tahoma,Arial,sans-serif;font-weight:bold;fill:#083e76}.body{font-family:Tahoma,Arial,sans-serif;fill:#1c3954}.pixel{shape-rendering:crispEdges}
+    </style>
+  </defs>
+  <rect width="1080" height="1600" fill="url(#wall)"/><rect width="1080" height="1600" fill="url(#dots)"/>
+  <path d="M0 1440H1080M0 1460H1080" stroke="#527892" stroke-opacity=".3" stroke-width="2"/>
+  <!-- Browser window -->
+  <g filter="url(#shadow)">
+    <rect x="30" y="28" width="1020" height="1540" rx="9" fill="#edf4f8" stroke="#315c82" stroke-width="3"/>
+    <path d="M34 39q0-7 7-7h998q7 0 7 7v49H34z" fill="url(#titlebar)"/>
+    <rect x="46" y="43" width="32" height="32" rx="4" fill="#e7f7ff" stroke="#064d8c" stroke-width="2"/>
+    <path d="M52 50h20v14H60l-5 4v-4h-3z" fill="#00a8c5"/><path d="M56 54h12M56 59h8" stroke="#063d70" stroke-width="1.5"/>
+    <text x="88" y="67" font-family="Tahoma,Arial" font-size="21" font-weight="bold" fill="#fff">TLS Chat — Корпоративный мессенджер</text>
+    <g class="pixel" transform="translate(944 43)"><rect width="28" height="27" fill="#d7edfa" stroke="#fff"/><path d="M5 17 14 7l9 10" fill="none" stroke="#164d7e" stroke-width="3"/><path d="M9 17v6h10v-6" fill="none" stroke="#164d7e" stroke-width="2"/></g>
+    <g class="pixel"><rect x="977" y="42" width="29" height="28" fill="#bde4fc" stroke="#fff"/><path d="M983 63h17" stroke="#164d7e" stroke-width="2"/><rect x="1010" y="42" width="29" height="28" fill="#bde4fc" stroke="#fff"/><rect x="1018" y="49" width="13" height="13" fill="none" stroke="#164d7e" stroke-width="2"/><rect x="1042" y="42" width="0" height="0"/></g>
+    <rect x="1010" y="42" width="29" height="28" fill="#bde4fc" stroke="#fff"/><path d="m1019 50 11 11m0-11-11 11" stroke="#164d7e" stroke-width="2"/>
+    <!-- Classic menu and address bars -->
+    <rect x="34" y="88" width="1012" height="36" fill="#e7edf2" stroke="#fff"/>
+    <text x="52" y="112" class="small" font-size="16">Файл　Правка　Вид　Избранное　Сервис　Справка</text>
+    <rect x="34" y="124" width="1012" height="53" fill="#d8e4ec" stroke="#fff"/>
+    <g class="pixel"><rect x="48" y="133" width="36" height="34" fill="url(#button)" stroke="#7e9db5"/><path d="m71 141-10 9 10 9M61 150h16" fill="none" stroke="#195b8a" stroke-width="3"/><rect x="89" y="133" width="36" height="34" fill="url(#button)" stroke="#7e9db5"/><path d="m101 141 10 9-10 9m10-9H95" fill="none" stroke="#66849a" stroke-width="3"/><rect x="130" y="133" width="36" height="34" fill="url(#button)" stroke="#7e9db5"/><path d="M148 140v10l8 5" fill="none" stroke="#208b55" stroke-width="3"/></g>
+    <text x="182" y="155" class="small" font-size="15">Адрес</text>
+    <rect x="238" y="133" width="651" height="34" fill="#fff" stroke="#829cb0"/><text x="251" y="156" font-family="Tahoma,Arial" font-size="16" fill="#243f5a">http://tls-chat.local/</text>
+    <rect x="900" y="133" width="124" height="34" rx="3" fill="url(#button)" stroke="#7998ad"/><text x="962" y="156" text-anchor="middle" font-family="Tahoma,Arial" font-size="15" fill="#184b73">Перейти</text>
+  </g>
+  <!-- Page canvas -->
+  <rect x="47" y="178" width="986" height="1336" fill="#f7fafc" stroke="#8fa9bb" stroke-width="2"/>
+  <rect x="48" y="179" width="984" height="1334" fill="url(#scan)"/>
+  <!-- Masthead -->
+  <g class="ui">
+    <rect x="76" y="207" width="92" height="92" rx="12" fill="#d8eefb" stroke="#174f7d" stroke-width="3"/>
+    <path d="M94 227h56v38h-28l-17 15v-15H94z" fill="#078ec2" stroke="#07598e" stroke-width="2"/>
+    <path d="M104 239h36M104 250h26" stroke="#e9fbff" stroke-width="4" stroke-linecap="square"/>
+    <text x="190" y="258" font-size="61" font-weight="bold" fill="#053f78" letter-spacing="2">TLS CHAT</text>
+    <text x="194" y="294" font-size="25" fill="#315a7b">Командная связь в одном окне</text>
+    <rect x="782" y="218" width="210" height="68" rx="3" fill="#fff9d8" stroke="#a68a30" stroke-width="2"/>
+    <text x="887" y="246" text-anchor="middle" font-size="15" font-weight="bold" fill="#71570b">ИНТЕРНЕТ • 2004</text>
+    <text x="887" y="269" text-anchor="middle" font-size="14" fill="#71570b">TLS CHAT v1.0</text>
+  </g>
+  <rect x="77" y="320" width="926" height="43" fill="#eaf5fb" stroke="#7ca8c7"/>
+  <rect x="78" y="321" width="7" height="41" fill="url(#teal)"/>
+  <text x="101" y="349" class="small" font-weight="bold" fill="#07578b">ВЕБ-ЧАТ　•　СООБЩЕНИЯ　•　КОМАНДЫ</text>
+  <text x="981" y="349" text-anchor="end" class="small" fill="#53718a">[ ВСЁ В СЕТИ ]</text>
+  <!-- Problem panel -->
+  <g>
+    <rect x="78" y="409" width="924" height="154" fill="#eef5fa" stroke="#4e87b0" stroke-width="2"/>
+    <path d="M78 409h924v42H78z" fill="url(#titlebar)"/>
+    <text x="99" y="438" font-family="Tahoma,Arial" font-size="23" font-weight="bold" fill="#fff">ПРОБЛЕМА</text>
+    <text x="104" y="490" class="body" font-size="25">Рабочие сообщения, файлы и доступы</text>
+    <text x="104" y="525" class="body" font-size="25">разбросаны по разным каналам.</text>
+    <g transform="translate(879 469)" class="pixel"><rect width="76" height="55" fill="#d4e8f3" stroke="#4c7695" stroke-width="2"/><path d="M12 13h52v27H38l-12 9v-9H12z" fill="#fff" stroke="#5982a0" stroke-width="2"/><path d="M22 22h31M22 30h22" stroke="#769cb7" stroke-width="3"/></g>
+  </g>
+  <!-- Feature panel -->
+  <text x="82" y="611" class="heading" font-size="33">РЕШЕНИЕ / ВОЗМОЖНОСТИ</text>
+  <path d="M82 624H998" stroke="#3489c0" stroke-width="2"/>
+  <g class="ui">
+    <!-- feature 1 -->
+    <g transform="translate(80 648)"><rect width="447" height="143" fill="#fff" stroke="#7194ad" stroke-width="2"/><rect x="0" y="0" width="447" height="25" fill="#d6e9f5"/><circle cx="19" cy="13" r="5" fill="#138fc0"/><circle cx="35" cy="13" r="5" fill="#73bd62"/><circle cx="51" cy="13" r="5" fill="#e4ad36"/>
+      <rect x="21" y="48" width="66" height="66" fill="url(#button)" stroke="#497795" stroke-width="2"/><path d="M34 61h41v27H52l-10 8v-8h-8z" fill="#087cad"/><path d="M42 70h25M42 78h18" stroke="#fff" stroke-width="3"/>
+      <text x="105" y="72" class="heading" font-size="23">Чаты для команды</text><text x="105" y="103" class="body" font-size="19">Личные, групповые и по отделам</text>
+    </g>
+    <!-- feature 2 -->
+    <g transform="translate(551 648)"><rect width="447" height="143" fill="#fff" stroke="#7194ad" stroke-width="2"/><rect x="0" y="0" width="447" height="25" fill="#d6e9f5"/><circle cx="19" cy="13" r="5" fill="#138fc0"/><circle cx="35" cy="13" r="5" fill="#73bd62"/><circle cx="51" cy="13" r="5" fill="#e4ad36"/>
+      <rect x="21" y="48" width="66" height="66" fill="url(#button)" stroke="#497795" stroke-width="2"/><path d="M35 66h37M35 76h29M35 86h20" stroke="#087cad" stroke-width="4"/><path d="m66 95 7 7 12-15" fill="none" stroke="#27864d" stroke-width="4"/>
+      <text x="105" y="72" class="heading" font-size="23">Сообщения и история</text><text x="105" y="103" class="body" font-size="19">Онлайн-обмен и сохранение в БД</text>
+    </g>
+    <!-- feature 3 -->
+    <g transform="translate(80 807)"><rect width="447" height="143" fill="#fff" stroke="#7194ad" stroke-width="2"/><rect x="0" y="0" width="447" height="25" fill="#d6e9f5"/><circle cx="19" cy="13" r="5" fill="#138fc0"/><circle cx="35" cy="13" r="5" fill="#73bd62"/><circle cx="51" cy="13" r="5" fill="#e4ad36"/>
+      <rect x="21" y="48" width="66" height="66" fill="url(#button)" stroke="#497795" stroke-width="2"/><path d="M36 57h25l12 12v36H36z" fill="#fff" stroke="#087cad" stroke-width="3"/><path d="M61 57v14h12M43 81h23M43 89h23" stroke="#087cad" stroke-width="3"/>
+      <text x="105" y="72" class="heading" font-size="23">Обмен файлами</text><text x="105" y="103" class="body" font-size="19">Фото, видео и документы в чате</text>
+    </g>
+    <!-- feature 4 -->
+    <g transform="translate(551 807)"><rect width="447" height="143" fill="#fff" stroke="#7194ad" stroke-width="2"/><rect x="0" y="0" width="447" height="25" fill="#d6e9f5"/><circle cx="19" cy="13" r="5" fill="#138fc0"/><circle cx="35" cy="13" r="5" fill="#73bd62"/><circle cx="51" cy="13" r="5" fill="#e4ad36"/>
+      <rect x="21" y="48" width="66" height="66" fill="url(#button)" stroke="#497795" stroke-width="2"/><path d="M39 66h29a9 9 0 0 1 9 9v14a9 9 0 0 1-9 9H56l-9 8v-8h-8a9 9 0 0 1-9-9V75a9 9 0 0 1 9-9z" fill="#087cad"/><path d="M43 82h20" stroke="#fff" stroke-width="3"/>
+      <text x="105" y="72" class="heading" font-size="23">Аудио и видео</text><text x="105" y="103" class="body" font-size="19">Звонки прямо из веб-чата</text>
+    </g>
+    <!-- feature 5 full width -->
+    <g transform="translate(80 966)"><rect width="918" height="143" fill="#fff" stroke="#7194ad" stroke-width="2"/><rect x="0" y="0" width="918" height="25" fill="#d6e9f5"/><circle cx="19" cy="13" r="5" fill="#138fc0"/><circle cx="35" cy="13" r="5" fill="#73bd62"/><circle cx="51" cy="13" r="5" fill="#e4ad36"/>
+      <rect x="21" y="48" width="66" height="66" fill="url(#button)" stroke="#497795" stroke-width="2"/><circle cx="54" cy="70" r="12" fill="#087cad"/><path d="M33 104c1-15 9-22 21-22s20 7 21 22z" fill="#087cad"/><path d="M75 58v24m-10-12h20" stroke="#c42b2b" stroke-width="3"/>
+      <text x="105" y="72" class="heading" font-size="23">Администрирование и доступы</text><text x="105" y="103" class="body" font-size="19">Заявки, роли, правила чатов и права сотрудников</text>
+      <rect x="737" y="52" width="155" height="55" fill="#eff8e8" stroke="#83ad69"/><text x="814" y="76" text-anchor="middle" font-family="Tahoma,Arial" font-size="14" font-weight="bold" fill="#3b7429">УПРАВЛЕНИЕ</text><text x="814" y="97" text-anchor="middle" font-family="Tahoma,Arial" font-size="14" fill="#3b7429">ПОЛЬЗОВАТЕЛЯМИ</text>
+    </g>
+  </g>
+  <!-- stack strip -->
+  <text x="82" y="1154" class="heading" font-size="26">ТЕХНОЛОГИИ ПРОЕКТА</text>
+  <g font-family="Tahoma,Arial" font-size="18" font-weight="bold" text-anchor="middle">
+    <g transform="translate(80 1171)"><rect width="214" height="65" fill="url(#button)" stroke="#4a7898" stroke-width="2"/><rect x="9" y="9" width="46" height="46" fill="#e7f3fb" stroke="#8aa8bd"/><text x="32" y="39" fill="#0c5e8e" font-size="16">J</text><text x="137" y="40" fill="#164a71">Java 25</text></g>
+    <g transform="translate(310 1171)"><rect width="214" height="65" fill="url(#button)" stroke="#4a7898" stroke-width="2"/><rect x="9" y="9" width="46" height="46" fill="#e7f3fb" stroke="#8aa8bd"/><path d="M20 24h24M20 34h24M20 44h16" stroke="#137e9f" stroke-width="3"/><text x="137" y="40" fill="#164a71">WebSocket</text></g>
+    <g transform="translate(540 1171)"><rect width="214" height="65" fill="url(#button)" stroke="#4a7898" stroke-width="2"/><rect x="9" y="9" width="46" height="46" fill="#e7f3fb" stroke="#8aa8bd"/><ellipse cx="32" cy="20" rx="15" ry="6" fill="none" stroke="#35759a" stroke-width="2"/><path d="M17 20v22c0 8 30 8 30 0V20M17 31c0 8 30 8 30 0" fill="none" stroke="#35759a" stroke-width="2"/><text x="137" y="40" fill="#164a71">SQLite</text></g>
+    <g transform="translate(770 1171)"><rect width="214" height="65" fill="url(#button)" stroke="#4a7898" stroke-width="2"/><rect x="9" y="9" width="46" height="46" fill="#e7f3fb" stroke="#8aa8bd"/><circle cx="32" cy="32" r="14" fill="none" stroke="#35759a" stroke-width="2"/><path d="M18 32h28M32 18c-8 8-8 20 0 28M32 18c8 8 8 20 0 28" fill="none" stroke="#35759a" stroke-width="2"/><text x="137" y="40" fill="#164a71">PostgreSQL</text></g>
+  </g>
+  <!-- footer / platforms -->
+  <g class="ui">
+    <path d="M80 1273H998" stroke="#428bb9" stroke-width="2"/>
+    <text x="84" y="1317" class="heading" font-size="25">ОДНА КОМАНДА — ЕДИНОЕ ПРОСТРАНСТВО ДЛЯ РАБОТЫ</text>
+    <text x="85" y="1354" class="body" font-size="19">Веб-клиент　•　Android　•　панели регистратора и администратора</text>
+    <text x="85" y="1390" class="small" font-size="15">Локально: SQLite　|　Развёртывание: PostgreSQL</text>
+    <rect x="763" y="1364" width="220" height="67" fill="#fff9d8" stroke="#aa913b" stroke-width="2"/>
+    <text x="873" y="1390" text-anchor="middle" font-family="Tahoma,Arial" font-size="14" font-weight="bold" fill="#705908">TLS / HTTPS</text>
+    <text x="873" y="1412" text-anchor="middle" font-family="Tahoma,Arial" font-size="13" fill="#705908">сертификат настраивается</text>
+    <text x="84" y="1460" class="small" font-size="13">Интерфейс защиты зависит от настройки сертификата сервера.</text>
+  </g>
+  <!-- Status bar -->
+  <rect x="34" y="1478" width="1012" height="37" fill="#e4edf3" stroke="#91a7b7"/>
+  <circle cx="56" cy="1496" r="7" fill="#46a54c" stroke="#fff" stroke-width="2"/>
+  <text x="73" y="1502" font-family="Tahoma,Arial" font-size="14" fill="#35536b">ГОТОВО　•　TLS CHAT — КОМАНДНЫЙ МЕССЕНДЖЕР</text>
+  <text x="1023" y="1502" text-anchor="end" font-family="Tahoma,Arial" font-size="13" fill="#35536b">Интернет 2000-х</text>
+</svg>

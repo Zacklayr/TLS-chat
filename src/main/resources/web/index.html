@@ -980,12 +980,29 @@
         headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ type, payload })
       });
-      if (!response.ok) throw new Error(`call event HTTP ${response.status}`);
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || `HTTP ${response.status}`);
+      }
       return true;
-    } catch (_) {
-      $("callStatus").textContent = "РћС€РёР±РєР° СЃРёРіРЅР°Р»РёР·Р°С†РёРё";
+    } catch (error) {
+      $("callStatus").textContent = `Ошибка сигнализации: ${error.message || error}`;
       return false;
     }
+  }
+
+  function showCallConnectionState(peer) {
+    if (!activeCall || activeCall.peer !== peer) return;
+    const state = peer.connectionState;
+    const messages = {
+      new: "Ожидаем ответ собеседника…",
+      connecting: "Устанавливаем сетевое соединение…",
+      connected: "Соединение установлено",
+      disconnected: "Связь прервалась, пытаемся восстановить…",
+      failed: "Не удалось подключиться. Для этой сети нужен доступный TURN-сервер.",
+      closed: "Звонок завершён"
+    };
+    $("callStatus").textContent = messages[state] || `Состояние звонка: ${state}`;
   }
 
   async function beginCall(call, initiator) {
@@ -1008,13 +1025,13 @@
     peer.onicecandidate = event => {
       if (event.candidate) postCallEvent("candidate", JSON.stringify(event.candidate));
     };
-    peer.onconnectionstatechange = () => {
-      if (["failed", "disconnected", "closed"].includes(peer.connectionState)) endCall(false);
-    };
+    peer.onconnectionstatechange = () => showCallConnectionState(peer);
     if (initiator) {
       const offer = await peer.createOffer();
       await peer.setLocalDescription(offer);
-      await postCallEvent("offer", JSON.stringify(offer));
+      if (!await postCallEvent("offer", JSON.stringify(offer))) {
+        throw new Error("Не удалось отправить приглашение собеседнику");
+      }
     }
     pollCallEvents();
   }
@@ -1145,30 +1162,31 @@
   async function startCall(mediaType) {
     const chat = chats.find(x => x.id === current);
     if (!chat || chat.type !== "direct" || activeCall) return;
-    const peerResponse = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/peer`, { headers: authHeaders() });
-    const peerResult = await peerResponse.json();
-    if (!peerResponse.ok || !peerResult.username) {
-      $("typing").textContent = "Не удалось определить собеседника";
-      return;
-    }
-    const response = await fetch("/api/calls", {
-      method: "POST",
-      headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ chatId: chat.id, username: peerResult.username, mediaType })
-    });
-    const call = await response.json();
-    if (!response.ok) {
-      $("typing").textContent = call.error || "Не удалось начать звонок";
-      return;
-    }
-    try { await beginCall(call, true); }
-    catch (_) {
+    let call = null;
+    try {
+      const peerResponse = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/peer`, { headers: authHeaders() });
+      const peerResult = await peerResponse.json();
+      if (!peerResponse.ok || !peerResult.username) {
+        throw new Error(peerResult.error || "Не удалось определить собеседника");
+      }
+      const response = await fetch("/api/calls", {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ chatId: chat.id, username: peerResult.username, mediaType })
+      });
+      call = await response.json();
+      if (!response.ok) throw new Error(call.error || "Не удалось начать звонок");
+      await beginCall(call, true);
+    } catch (error) {
       if (activeCall) await endCall(true);
-      else await fetch(`/api/calls/${encodeURIComponent(call.id)}/events`, {
+      else if (call && call.id) await fetch(`/api/calls/${encodeURIComponent(call.id)}/events`, {
         method: "POST", headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ type: "reject", payload: "" })
       }).catch(() => {});
-      $("typing").textContent = "Нет доступа к камере или микрофону";
+      const mediaError = ["NotAllowedError", "NotFoundError", "NotReadableError"].includes(error.name);
+      $("typing").textContent = mediaError
+        ? "Нет доступа к камере или микрофону"
+        : `Не удалось начать звонок: ${error.message || error}`;
     }
   }
 
@@ -1191,13 +1209,13 @@
         await activeCall.peer.setLocalDescription(answer);
         await postCallEvent("answer", JSON.stringify(answer));
         await postCallEvent("accept");
-        $("callStatus").textContent = "Соединение установлено";
+        $("callStatus").textContent = "Собеседник ответил. Устанавливаем сетевое соединение…";
       } else if (event.type === "answer") {
         await activeCall.peer.setRemoteDescription(JSON.parse(event.payload));
         for (const candidate of activeCall.pendingCandidates.splice(0)) {
           await activeCall.peer.addIceCandidate(candidate);
         }
-        $("callStatus").textContent = "Соединение установлено";
+        $("callStatus").textContent = "Собеседник ответил. Устанавливаем сетевое соединение…";
       } else if (event.type === "candidate") {
         const candidate = JSON.parse(event.payload);
         if (activeCall.peer.remoteDescription) await activeCall.peer.addIceCandidate(candidate);
@@ -1207,10 +1225,10 @@
         return;
       }
     }
-    } catch (_) {
+    } catch (error) {
       if (!activeCall) return;
       activeCall.pollDelay = Math.min(Math.round(activeCall.pollDelay * 1.7), 5000);
-      $("callStatus").textContent = "РџРѕРґРєР»СЋС‡РµРЅРёРµ РІРѕСЃСЃС‚Р°РЅР°РІР»РёРІР°РµС‚СЃСЏвЂ¦";
+      $("callStatus").textContent = `Ошибка сигнализации: ${error.message || error}`;
     }
     if (activeCall) callPollTimer = setTimeout(pollCallEvents, activeCall.pollDelay);
   }
@@ -1242,8 +1260,12 @@
     incomingCallId = call.id;
     if (window.confirm(`${call.caller} вызывает вас (${call.mediaType}). Принять?`)) {
       try { await beginCall(call, false); }
-      catch (_) {
+      catch (error) {
         await fetch(`/api/calls/${encodeURIComponent(call.id)}/events`, { method: "POST", headers: authHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ type: "reject", payload: "" }) }).catch(() => {});
+        const mediaError = ["NotAllowedError", "NotFoundError", "NotReadableError"].includes(error.name);
+        $("typing").textContent = mediaError
+          ? "Нет доступа к камере или микрофону"
+          : `Не удалось подключиться к звонку: ${error.message || error}`;
       }
     } else {
       await fetch(`/api/calls/${encodeURIComponent(call.id)}/events`, { method: "POST", headers: authHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ type: "reject", payload: "" }) }).catch(() => {});

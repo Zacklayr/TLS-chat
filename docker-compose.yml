@@ -42,6 +42,30 @@ services:
       postgres:
         condition: service_healthy
 
+  turn:
+    image: coturn/coturn:4.19.2-r0
+    profiles: ["turn"]
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        : "$${TURN_EXTERNAL_IP:?Set TURN_EXTERNAL_IP to the server's public IP}"
+        : "$${TURN_USERNAME:?Set TURN_USERNAME}"
+        : "$${TURN_CREDENTIAL:?Set TURN_CREDENTIAL}"
+        exec turnserver -n --log-file=stdout --realm="$${TURN_REALM}" \
+          --fingerprint --lt-cred-mech --user="$${TURN_USERNAME}:$${TURN_CREDENTIAL}" \
+          --external-ip="$${TURN_EXTERNAL_IP}" --min-port=49160 --max-port=49200 \
+          --no-multicast-peers
+    environment:
+      TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
+      TURN_REALM: ${TURN_REALM:-tls-chat}
+      TURN_USERNAME: ${TURN_USERNAME:-}
+      TURN_CREDENTIAL: ${TURN_CREDENTIAL:-}
+    ports:
+      - "3478:3478/tcp"
+      - "3478:3478/udp"
+      - "49160-49200:49160-49200/udp"
+
   proxy:
     image: nginx:1.27-alpine
     restart: unless-stopped

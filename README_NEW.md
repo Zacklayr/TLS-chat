@@ -96,7 +96,13 @@ web: java -cp target/classes:target/dependency/* kz.zacklayr.tlschat.HerokuGatew
 1. Подключить Heroku Postgres и задать `DATABASE_URL`.
 2. Задать `ADMIN_USERNAME`/`ADMIN_PASSWORD` и регистрационные credentials.
 3. Использовать `FILE_STORAGE_MODE=s3`, поскольку файловая система dyno не является постоянной.
-4. Настроить TURN для надёжных звонков между разными сетями.
+4. Подключить внешний TURN-сервис: [Heroku направляет в dyno входящие веб-запросы через router](https://devcenter.heroku.com/articles/networking), но не предоставляет публичные UDP-порты для TURN. Полученные у TURN-провайдера URL и credentials задайте как Config Vars:
+
+   ```sh
+   heroku config:set TURN_URL='turn:turn.example.com:3478?transport=udp,turn:turn.example.com:3478?transport=tcp' TURN_USERNAME='provider-username' TURN_CREDENTIAL='provider-credential'
+   ```
+
+   Замените примеры на параметры провайдера; не сохраняйте credentials в репозитории. Без доступного TURN-сервиса связь через некоторые сети не установится.
 5. После deploy выполнить [infra/smoke-test.ps1](./infra/smoke-test.ps1) и проверить авторизованный WSS `101 Switching Protocols`.
 
 ## Docker Compose
@@ -109,6 +115,7 @@ docker compose --profile tunnel up -d
 ```
 
 Публичный HTTPS должен предоставляться Cloudflare Tunnel или отдельным TLS reverse proxy. Plain HTTP proxy привязан к loopback.
+Для звонков между разными сетями настройте TURN: укажите публичный IP в `TURN_EXTERNAL_IP`, учётные данные в `TURN_USERNAME`/`TURN_CREDENTIAL`, а в `TURN_URL` задайте `turn:turn.example.com:3478?transport=udp,turn:turn.example.com:3478?transport=tcp`. Запустите сервис командой `docker compose --profile turn up -d`. На хосте и в облачном firewall откройте 3478/TCP+UDP и 49160–49200/UDP. DNS-имя TURN должно указывать прямо на этот сервер (в Cloudflare — DNS only): Cloudflare Tunnel не проксирует TURN-трафик.
 
 ## Android
 
@@ -158,14 +165,14 @@ clients/android/                Android chat/admin flavors
 infra/                           smoke test, backup/restore, nginx
 photos/                          локальные фотографии Marsel
 uploads/                         локальное dev-хранилище вложений
-IMPLEMENTATION_PLAN.md           журнал реализации и матрица завершённости
+docs/IMPLEMENTATION_PLAN.md      журнал реализации и матрица завершённости
 SECURITY.md                      меры защиты и остаточные риски
 ```
 
 ## Известные ограничения
 
 - Нативный Swing-захват камеры и микрофона не реализован; desktop использует HTTPS WebRTC handoff.
-- Реальные аудио-/видеозвонки нужно проверять двумя авторизованными клиентами и TURN-сервисом.
+- Реальные аудио-/видеозвонки требуют проверки двумя авторизованными клиентами; одного STUN может быть недостаточно, в таких сетях обязателен доступный TURN-сервис.
 - В `corporate.html` ещё требуется перевести legacy-токен из `localStorage` на HttpOnly-cookie.
 - CSP содержит `'unsafe-inline'`, пока web-страницы используют inline JavaScript/CSS.
 - Полноценный распределённый rate limit, 2FA, WAF и централизованный audit log пока не входят в локальную реализацию.
